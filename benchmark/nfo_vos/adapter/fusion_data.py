@@ -148,6 +148,18 @@ def _cover(m, hw):
     return cv2.resize(m.astype(np.float32), (hw, hw), interpolation=cv2.INTER_AREA) > 0.5
 
 
+def hidden_recoverable(raw, t, trk, nh):
+    """Target t's history frames and their alignment (hist_warps: the pixel integral's x-only Theil–Sen shift), O = person
+    visible in ≥ 1 aligned history frame, and Ω = S_t ∧ ¬V_t ∧ O: hidden now, seen before (empty in mode 2, where the
+    integral is withheld). Native px. The target of the AMODAL aux loss (fusion_adapter.am_loss) on both paths."""
+    H, W = raw['V'].shape[1:]
+    hist, Ms = hist_warps(trk, t, nh)
+    O = np.zeros((H, W), bool)
+    for i, M in zip(hist, Ms):
+        O |= cv2.warpAffine(raw['V'][i].astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST) > 0
+    return hist, Ms, O, O & raw['S'][t] & ~raw['V'][t] & (raw['modes'][t] != 2)
+
+
 def _feat_inputs(pred, raw, ts, trk, nh, Fs, dev):
     """Inputs of the learned feature integral for targets ts (build(feat=True)):
     K16/8/4 [n, nh, C, h, w]   cached features of frames t−nh..t−1, shifted onto t by the x-only Theil–Sen track fit
@@ -164,13 +176,9 @@ def _feat_inputs(pred, raw, ts, trk, nh, Fs, dev):
     H, W = raw['X'].shape[1:]
     hidx, dx, Om, Vis, Os = [], [], {s: [] for s in ('16', '8', '4')}, [], []
     for t in ts:
-        hist, Ms = hist_warps(trk, t, nh)
+        hist, Ms, O, hid = hidden_recoverable(raw, t, trk, nh)
         hidx.append(hist); dx.append([M[0, 2] * 1024 / W for M in Ms])
-        O = np.zeros((H, W), bool)
-        for i, M in zip(hist, Ms):
-            O |= cv2.warpAffine(raw['V'][i].astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST) > 0
         Os.append(np.clip(cv2.resize(O.astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA), 0, 1) * (raw['modes'][t] != 2))
-        hid = O & raw['S'][t] & ~raw['V'][t] & (raw['modes'][t] != 2)   # Ω; empty where the integral is withheld (mode 2)
         for s, hw in (('16', 64), ('8', 128), ('4', 256)):
             Om[s].append(_cover(hid, hw))
         Vis.append(_cover(raw['V'][t], 64))
@@ -192,7 +200,7 @@ def _feat_inputs(pred, raw, ts, trk, nh, Fs, dev):
     return o
 
 
-def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, feat=False, with_pixel=False):
+def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, feat=False, with_pixel=False, omega=False):
     """GPU side of one clip, the test-time path: encode every frame once (+ the empty scene); kernel-f16 tracker
     (adapter/tracker.kernel_track on 1 − cos(F_t, F_B)) from the jittered t0 box; for each target t, x-only Theil–Sen
     on the track over [t-12, t] aligns frames t-n_h..t-1 into V̂'s gated integral image (integral_image_and_mass with the clip's
@@ -201,7 +209,8 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, 
     feat=True (learned feature integral, adapter/feat_integral.py): no pixel integral image / no enc(C); instead the cached
     frame features of each target's history, shifted onto t (K16/8/4, Kvalid16, age), the targets T16/8/4 = features of the
     noise-matched occluder-free frame Xt, and the hidden-recoverable cells Om16/8/4 (see _feat_inputs). with_pixel=True
-    additionally keeps the pixel integral's features as P16/8/4 and its mass as a_pix (G1 comparison)."""
+    additionally keeps the pixel integral's features as P16/8/4 and its mass as a_pix (G1 comparison). omega=True (pixel path,
+    AMODAL=1): adds Om4, the hidden-recoverable cells of hidden_recoverable."""
     from concurrent.futures import ThreadPoolExecutor
     from benchmark.nfo_vos.adapter.tracker import kernel_track
     X, bg, occ = raw['X'], raw['bg'], raw['occ']
@@ -261,6 +270,8 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, 
         f.update({('P' + k[1:] if k[0] == 'C' else 'a_pix'): v for k, v in cf.items()} if feat else cf)
     if feat:
         f.update(_feat_inputs(pred, raw, ts, trk, nh, (F16, F8, F4), dev))
+    elif omega:                                     # pixel path + AMODAL aux loss: Ω at s4 only (am_loss reads Om4)
+        f['Om4'] = torch.as_tensor(np.stack([_cover(hidden_recoverable(raw, t, trk, nh)[3], 256) for t in ts]), device=dev)[:, None]
     f['pt'] = torch.stack([(f['box'][:, 0] + f['box'][:, 2]) / 2, (f['box'][:, 1] + f['box'][:, 3]) / 2], 1)
     f['trk'] = torch.as_tensor(trk[ts] * sc[:2], device=dev).float()        # tracker position, 1024 frame
     hb = np.array([asp0 * h0 / 2, h0 / 2], np.float32)                     # tracker box: t0 size, tracker centre

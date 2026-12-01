@@ -874,6 +874,20 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     - Dead end: `torch.compile` of the encoder needs `python3.12-dev` (gcc and `Python.h`) on every machine. Not pursued.
     - Dead end: batching the encoder gives no gain, 26 ms/frame at batch 1–16.
 
+29. **Pixel adapter + training-only amodal aux head (2026-12-01, pre-registered, cluster).** Question: does item 24's aux loss
+   (amodal mask S, weight 1 on Ω = hidden now and seen in the aligned history, and on background) raise recognition for the
+   two-pass pixel adapter, which already relies on its integral (box reliance +0.018 / +0.032 / +0.037, recognition +0.011 /
+   +0.022 / +0.023)? One variable vs `token_seed<s>`: `AMODAL=1`, else the step-200 pixel recipe. Code: Ω was built only on the
+   feat path; now `fusion_data.hidden_recoverable` serves both (`build(omega=True)` adds Om4 on the pixel path; feat path
+   unchanged, 56 tests pass). Laptop smoke (2 val clips): AMGAP at init **+0.020** (feat path −0.015): the randomly initialised
+   head already reads the pixel integral, so item 24's kill rule (AMGAP > 0) is near-vacuous here; read its rise over init.
+   Run: `bash benchmark/nfo_vos/adapter/pfam_screen.sh` (seeds 0–2 trained; seq1 crossings 0–7 dumped for pfam / pf and their
+   -noC, tag @am, one environment; one scoring job). Pre-registered pass (seed 0, crossing bootstrap): recognition conf
+   pfam − pf > 0 with CI > 0 AND box AUC pfam − pf ≥ −0.01 → dump seeds 0–2 on held-out seq2–4 against B0, T1, pf.
+   Prior (stated before the run): small recognition gain, flat box; item 24's gain came from a reader that ignored its
+   integral, this one does not. Known code/maths mismatch, kept for parity with item 24: the Tversky FN term of `loss_fn`
+   is unweighted, so the aux loss also asks for unrecoverable hidden cells and V (only focal and FP carry the weights).
+
 
 - `benchmark/nfo_vos/downstream/`:
   - `box_metrics.py`: OPE metrics, hand-vs-GT box ceiling;

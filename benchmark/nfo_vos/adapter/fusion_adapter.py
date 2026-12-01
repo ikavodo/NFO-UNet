@@ -199,7 +199,7 @@ def train_step(pred, net, agg, raw, rng, lam=1.0, max_targets=32, am=None, lam_m
     lam_mass None = lam, the old coupled switch). A tied aggregator (a = 1 − α_∅) gets no mass loss."""
     from benchmark.nfo_vos.adapter.feat_integral import feat_loss, mass_loss
     sam = pred.model
-    f, _ = build(pred, raw, max_targets=max_targets, rng=rng, feat=agg is not None)
+    f, _ = build(pred, raw, max_targets=max_targets, rng=rng, feat=agg is not None, omega=am is not None)
     with torch.autocast('cuda', dtype=AMP):
         aux = 0.0
         if agg is not None:
@@ -222,7 +222,7 @@ def evaluate(pred, net, val, agg=None, am=None):
     net.eval()
     rows, a_mass, a_on, am_gap, tie_rd, gap_c = [], [], [], [], [], []
     for raw in val:
-        f, meta = build(pred, raw, feat=agg is not None)
+        f, meta = build(pred, raw, feat=agg is not None, omega=am is not None)
         if agg is not None:
             with torch.autocast('cuda', dtype=AMP):
                 f, _ = with_feat(agg, f)

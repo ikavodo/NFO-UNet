@@ -39,7 +39,10 @@ ARM_CKPT = {'adapter-pf': CKPT, 'adapter-s1': f'{CKPT_DIR}/token_seed1/fusion_it
             'adapter-featbigpft': f'{CKPT_DIR}/feat_bigpf/trained_it1000.pt',
             'adapter-feattie': f'{CKPT_DIR}/feat_tie_seed0/fusion_it200.pt',     # light, tied a = 1 − α_∅, from scratch (26)
             'adapter-feattie-s1': f'{CKPT_DIR}/feat_tie_seed1/fusion_it200.pt',
-            'adapter-feattie-s2': f'{CKPT_DIR}/feat_tie_seed2/fusion_it200.pt'}
+            'adapter-feattie-s2': f'{CKPT_DIR}/feat_tie_seed2/fusion_it200.pt',
+            # pixel adapter + training-only amodal aux head (findings §10.x 29; the head is not in the checkpoint)
+            'adapter-pfam': f'{CKPT_DIR}/token_am_seed0/fusion_it200.pt', 'adapter-pfam-s1': f'{CKPT_DIR}/token_am_seed1/fusion_it200.pt',
+            'adapter-pfam-s2': f'{CKPT_DIR}/token_am_seed2/fusion_it200.pt'}
 
 
 @functools.lru_cache(maxsize=4)                    # several windows of one arm in one process: load once
