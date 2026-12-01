@@ -840,6 +840,40 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
    teacher-free reader: even with the integral removed it sits 0.029 below the pixel noC arms (caveat: noC removes different
    inputs in the two models, so this is suggestive only). Not tested: the light tied integral read by the frozen pixel reader.
 
+28. **Student hand-off port and two simplifications of the pixel adapter (2026-12-01, laptop).** The orphan branch
+    `student/layer-sam` (worktree `../NFO-VOS-student`) carries the pixel adapter inference and scoring only.
+    - **Port, 2 fullpass clips, same venv** (measured):
+      - SAM2 video masks are bit-identical;
+      - Layer-SAM (seed 0) masks are bit-identical with the integral removed, and 0.0005% of pixels differ with it, from
+        the shift being computed as v·age instead of x̂(t) − x̂(i) (the Theil–Sen intercept cancels; float rounding only);
+      - box AUC and recognition conf are identical to 6 decimals.
+    - **Two simplifications, compared on all 32 fullpass clips:**
+      1. the kernel tracker without a motion model: the search window is centred on the last position, with radius
+         max(½w, 20) × max(¼h, 10), instead of on the Theil–Sen extrapolation of the last 8 centres;
+      2. the empty scene as one median per sequence (every 10th frame), not a per-clip warm-up median.
+
+      Results, measured:
+      - Layer-SAM box AUC changes by **+0.001 [−0.003, +0.005]** (paired clip bootstrap), against a bar of 0.007 (the
+        seed spread);
+      - the tracker centres move by 7.4 px on average (per-clip mean);
+      - the old configuration reproduces the held-out seq2–4 box AUC of 0.717 (seed 0).
+
+      Both simplifications are adopted on the student branch.
+    - **Upstream `SAM-2` @2b90b9f vs the samurai fork:** 0.02% of pixels differ (Layer-SAM) and ≤ 0.002% (SAM2 video).
+    - Clips: `tools/export_clips.py` → `clips.json` (32 clips, GT boxes baked in).
+    - **Shared encoder pass:** SAM2 video reads the per-frame encoder output from its `cached_features`, so SAM2 video
+      and Layer-SAM run in one pass. That is 75 vs 113 ms/frame for both methods. SAM2 masks change by 0.024% of pixels
+      (GPU resize vs PIL).
+    - **Reference run** (student venv, 32 clips, recognition N = 5 stride 5, measured; inference 231 s, scoring 37 s):
+
+      | | box AUC | rec conf | rec AP50 |
+      |---|---|---|---|
+      | SAM2 | 0.571 | 0.656 | 0.853 |
+      | Layer-SAM | 0.674 | 0.655 | 0.881 |
+      | Δ [95% CI] | +0.103 [+0.048, +0.163] | −0.001 [−0.036, +0.038] | +0.028 [−0.011, +0.071] |
+    - Dead end: `torch.compile` of the encoder needs `python3.12-dev` (gcc and `Python.h`) on every machine. Not pursued.
+    - Dead end: batching the encoder gives no gain, 26 ms/frame at batch 1–16.
+
 
 - `benchmark/nfo_vos/downstream/`:
   - `box_metrics.py`: OPE metrics, hand-vs-GT box ceiling;
