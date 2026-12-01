@@ -1,6 +1,7 @@
 #!/bin/bash
 # Findings §10.x 29 seq1 screen: box AUC + recognition (N = 5) of adapter-pfam vs adapter-pf, each with its -noC control, all
 # dumped in this cluster run (tag @am: one environment, dirs hold only these 8 seq1 crossings). Submitted by adapter/pfam_screen.sh.
+# Recognition stride 2: the scorer the screen was pre-registered under (§10.x 29), not the stride-N default since §10.x 30.
 # Writes fullpass/downstream/box_gt.csv (backup box_gt_before_pfam.bak.csv) and recog_N5_uniform_meanfill_seq1_pfam_cl.csv.
 #SBATCH --job-name=nfo_pfam_score
 #SBATCH --nodes=1
@@ -20,5 +21,5 @@ L="adapter-pfam@am adapter-pfam-noC@am adapter-pf@am adapter-pf-noC@am"
 for a in $L; do n=$(ls $M/$a 2>/dev/null | grep -c "^seq1_"); echo "masks/$a: $n seq1 crossings"; [ "$n" -ge 8 ] || { echo "MISSING $a"; exit 1; }; done
 cp $B/box_gt.csv $B/box_gt_before_pfam.bak.csv 2>/dev/null
 echo "== box $(date +%T)"; "$PYTHON" -m benchmark.nfo_vos.eval.box_metrics score $L 2>&1 | tail -12
-echo "== recognition $(date +%T)"; NFO_RECOG_TAG=_seq1_pfam_cl NFO_RECOG_MONTAGE=0 "$PYTHON" -m benchmark.nfo_vos.eval.recognition 5 uniform $L 2>&1 | tail -12
+echo "== recognition $(date +%T)"; NFO_RECOG_STRIDE=2 NFO_RECOG_TAG=_seq1_pfam_cl NFO_RECOG_MONTAGE=0 "$PYTHON" -m benchmark.nfo_vos.eval.recognition 5 uniform $L 2>&1 | tail -12
 echo "== done $(date +%T)"

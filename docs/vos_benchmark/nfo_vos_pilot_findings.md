@@ -888,6 +888,17 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
    integral, this one does not. Known code/maths mismatch, kept for parity with item 24: the Tversky FN term of `loss_fn`
    is unweighted, so the aux loss also asks for unrecoverable hidden cells and V (only focal and FP carry the weights).
 
+30. **Recognition scoring: non-overlapping stacks by default, unused median dropped (2026-12-01, laptop).** `eval/recognition.py`
+   default stride ⌊N/2⌋ = 2 → N = 5 (as in the student / thesis scorer); `NFO_RECOG_STRIDE=2` reproduces earlier tables.
+   The per-window empty-scene median was computed but never read with fill 'mean': removed (stride-2 CSV byte-identical
+   to the old code). Time, 2 arms × 8 seq1 crossings: **34 s → 26 s (median) → 14 s (stride 5)**. Profile before: masked
+   stack 43%, median 16%, YOLO 12%, frame decode 11%.
+   Cost, emulated on the held-out CSV of item 27 (24 crossings, stride 4 / 10 = subsets of the stride-2 stacks; crossing
+   bootstrap): point estimates move ≤ 0.005, CIs widen ≈ 30% at half the stacks. pf − T1 +0.001 [−0.021, +0.022] (stride 2)
+   / −0.003 [−0.029, +0.025] (4) / +0.001 [−0.031, +0.038] (10); pf − pf-noC **+0.011 [+0.004, +0.019]** / +0.008 [−0.006,
+   +0.019] / +0.012 [+0.000, +0.026]. Chosen by the user for speed. Stride-2 and stride-5 numbers are not comparable;
+   the item-29 screen keeps stride 2 (pinned in `pfam_score.sbatch`).
+
 
 - `benchmark/nfo_vos/downstream/`:
   - `box_metrics.py`: OPE metrics, hand-vs-GT box ceiling;

@@ -131,17 +131,18 @@ def _arm_masks(arm, t, gtb):
 
 
 def main(N=7, weights='uniform', arms=('nomask', 'gtbox', 't1'), stride=None, montage_ids=None):
-    """stride: frames between stacks; default ⌊N/2⌋ (half-overlapping windows, every frame still covered)."""
+    """stride: frames between stacks; default N (non-overlapping, every frame in exactly one stack; since 2026-12-01).
+    NFO_RECOG_STRIDE=2 reproduces the tables before 2026-12-01 (⌊N/2⌋, half-overlapping): about 2.5× the stacks and
+    ≈ 30% narrower recognition CIs (findings §10.x 30); do not mix the two in one comparison."""
     from ultralytics import YOLO as Y
     model = Y(YOLO)
     N, trials = int(N), json.load(open(TR.OUT))
-    stride = stride or max(1, N // 2)
+    stride = int(stride or os.environ.get('NFO_RECOG_STRIDE') or N)
     rows, dets, keep = [], {}, {}
     for t in trials:
         gtb, fr = BM.gt_boxes(t['seq']), t['frames']
         if not all(k in gtb for k in fr):
             continue
-        bg = background(t['seq'], *t['warmup'])
         av = [arm_masks(a, t, gtb) for a in arms]
         if any(a is None for a in av):
             continue                                    # every arm scored on the same stacks
@@ -157,8 +158,10 @@ def main(N=7, weights='uniform', arms=('nomask', 'gtbox', 't1'), stride=None, mo
                     continue
                 idx = list(range(j - N + 1, j + 1))
                 w = None if weights == 'uniform' else [RECENCY ** (j - i) for i in idx]
-                C = masked_stack([frame(t['seq'], fr[i]) for i in idx], [M[i] for i in idx],
-                                     gt_shifts(gtb, [fr[i] for i in idx], fr[j]), bg, w)
+                ims = [frame(t['seq'], fr[i]) for i in idx]
+                # fill 'mean': the empty scene is never read, any frame gives masked_stack its shape (was a per-window
+                # median of 40 frames, 16% of the scoring time)
+                C = masked_stack(ims, [M[i] for i in idx], gt_shifts(gtb, [fr[i] for i in idx], fr[j]), ims[0], w)
                 s = score_yolo(model, C, gtb[fr[j]])
                 rows.append(dict(arm=arm, id=t['id'], seq=t['seq'], frame=fr[j], conf=s['conf'],
                                  dets=json.dumps([[round(c, 4), round(i, 4)] for c, i in s['dets']])))
