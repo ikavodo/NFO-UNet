@@ -4,6 +4,10 @@
 `benchmark/nfo_vos/adapter/fusion_data.py` (`loss_weights`, `hidden_recoverable`). Worked numbers are computed from the
 formulas below, not taken from training logs. Every term is defined before it is used.*
 
+*Status 2026-12-03: sections 1–6 are the loss of the current adapter (`pf`). Section 7 (the side task) was tested and
+closed: on the held-out videos it made masks tighter (hand precision +0.023, recall −0.033), recognition +0.028 but box AUC
+−0.033, failing the pre-registered bar (findings §10.x 29).*
+
 ---
 
 ## 1. The setup
