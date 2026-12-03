@@ -904,6 +904,12 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
    recognition +0.045 vs +0.019. So the aux head makes the reader use C more, and trades box AUC for recognition. Open: is the
    recognition gain better visible segmentation or larger masks (more pixels in the stack)? Decided by hand J / P / R on the
    seq2–4 hand frames + mask-area ratio pfam / pf (cluster, CPU, existing masks).
+   **Answer (cluster, seq2–4 hand frames, seed means): not inflation; pfam is a more precise, lower-recall operating point.**
+   Hand P 0.895 vs 0.872 (+0.023), R 0.823 vs 0.856 (−0.033), J 0.761 vs 0.768 (−0.007; per seed 0.755 / 0.763 / 0.765 vs
+   0.770 / 0.771 / 0.763). Median mask area pfam / pf per crossing 0.87 / 0.92 / 1.00. Consistent with: fewer background
+   pixels in the stacks → higher YOLO confidence; smaller masks → boxes undershoot the amodal GT box (centres unchanged,
+   P@20 flat) → lower box AUC. Benchmark note: recognition conf rewards mask precision over recall. pfam closed by the
+   pre-registered bar; pf stays. Untested: whether pf with a higher logit threshold reaches the same point.
 
 30. **Recognition scoring: non-overlapping stacks by default, unused median dropped (2026-12-01, laptop).** `eval/recognition.py`
    default stride ⌊N/2⌋ = 2 → N = 5 (as in the student / thesis scorer); `NFO_RECOG_STRIDE=2` reproduces earlier tables.
