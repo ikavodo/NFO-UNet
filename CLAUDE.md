@@ -21,9 +21,11 @@ The one-off feature-integral experiment scripts (`tools/feat_*`, `teacher_oracle
 `box_bias`; findings §10.x items 1–25) were removed on 2026-11-25 and are at tag **`archive/feat-integral-2026-11-25`**.
 
 **PanAf (great apes) lives elsewhere.** The occlusion labels, MegaDetector/SAM2 evaluation and the workshop paper are in
-`../PanAf20K` (its own git repo; start with `docs/2026-11-13-handoff.md`). Layer-SAM *training on apes* stays here, on
-branch `exp/ape-stage1` (`benchmark/nfo_vos/ape/`, design `docs/layer_sam2/2026-11-13-ape-stage1-data-design.md`), and
-reads PanAf data by path (`PANAF_REPO`, `PANAF_ROOT`, `SBR_ROOT`, `FGBG_ROOT`). Nothing PanAf-specific belongs on main.
+`../PanAf20K` (its own git repo; start with `docs/2026-11-13-handoff.md`). Layer-SAM *training on apes* stays here:
+the planted-foliage data generator `benchmark/nfo_vos/ape/` (merged to main 2026-12-03; stage-1 design
+`docs/layer_sam2/2026-11-13-ape-stage1-data-design.md`) reads PanAf data by path (`PANAF_REPO`, `PANAF_ROOT`, `SBR_ROOT`,
+`FGBG_ROOT`). Active ape work: branch `exp/ape`, design `docs/superpowers/specs/2026-12-03-ape-layer-sam-design.md`.
+PanAf analysis code (labels, detector evaluation) does not belong in this repo.
 
 ## The method (what produced the current results)
 
