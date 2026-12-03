@@ -910,6 +910,9 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
    pixels in the stacks → higher YOLO confidence; smaller masks → boxes undershoot the amodal GT box (centres unchanged,
    P@20 flat) → lower box AUC. Benchmark note: recognition conf rewards mask precision over recall. pfam closed by the
    pre-registered bar; pf stays. Untested: whether pf with a higher logit threshold reaches the same point.
+   Hand rows bootstrap (seed means, 18 crossings): J −0.008 [−0.021, +0.008], P +0.023 [+0.009, +0.039], R −0.034 [−0.047,
+   −0.024]. So the NFO verdict rests on the amodal-box metric; visible-mask J is unchanged. User (2026-12-03): keep pfam as a
+   candidate arm for the ape experiment (visible-mask GT, PanAf-SBR). The aux head g is not saved on the pixel path.
 
 30. **Recognition scoring: non-overlapping stacks by default, unused median dropped (2026-12-01, laptop).** `eval/recognition.py`
    default stride ⌊N/2⌋ = 2 → N = 5 (as in the student / thesis scorer); `NFO_RECOG_STRIDE=2` reproduces earlier tables.
