@@ -887,6 +887,15 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
    Prior (stated before the run): small recognition gain, flat box; item 24's gain came from a reader that ignored its
    integral, this one does not. Known code/maths mismatch, kept for parity with item 24: the Tversky FN term of `loss_fn`
    is unweighted, so the aux loss also asks for unrecoverable hidden cells and V (only focal and FP carry the weights).
+   **Result, seq1 screen (job 2060977, Quadro RTX 5000, 8 crossings, stride 2): PASS.** Recognition conf pfam − pf
+   **+0.018 [+0.002, +0.033]** (6 of 8 crossings > 0); box AUC pfam − pf **+0.000 [−0.022, +0.026]** (0.547 both; P@20
+   0.687 vs 0.579). Reliance on the integral (with C − noC) rises: box AUC **+0.068 [+0.045, +0.091]** vs +0.021 [+0.015,
+   +0.026] for pf; recognition +0.010 [−0.000, +0.020] vs +0.004 [−0.002, +0.010]. Training AMGAP at step 200: +0.044 / +0.075
+   / +0.075 (seeds 0/1/2; +0.020 at init), so the head's use of C grew over training. Instrument check: pf re-dumped in this
+   job vs the headline cluster pf masks, seq1 box AUC per crossing |Δ| ≤ 0.010, so the existing cluster B0/T1/pf held-out
+   masks are reused. Caveat: an 8-crossing percentile bootstrap under-covers; the lower bound +0.002 is a gate, not
+   evidence. Stage 2: `bash benchmark/nfo_vos/adapter/pfam_heldout.sh` (seeds 0–2 + -noC on crossings 8–31, scored with
+   B0, T1, pf seeds in one job, stride 2 → comparable to the headline table).
 
 30. **Recognition scoring: non-overlapping stacks by default, unused median dropped (2026-12-01, laptop).** `eval/recognition.py`
    default stride ⌊N/2⌋ = 2 → N = 5 (as in the student / thesis scorer); `NFO_RECOG_STRIDE=2` reproduces earlier tables.
