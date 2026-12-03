@@ -28,6 +28,8 @@ PAIRS = (('trk', 't1-c2'), ('b0trk-c2', 'trk'), ('b0trk-c2', 'b0-c2'), *((a, 't1
 # extra arms (e.g. history variants adapter-pf-h4): appended to the table, paired with their base arm
 EXTRA = tuple(os.environ.get('NFO_EXTRA_ARMS', '').split())
 ARMS, PAIRS = ARMS + EXTRA, PAIRS + tuple((a, a.rsplit('-h', 1)[0]) for a in EXTRA if '-h' in a)
+# SAM 3 baselines (baselines/run_sam3_video.py): each adapter seed vs the SAM 3 arm, and SAM 3 vs SAMURAI
+PAIRS += tuple(p for a in EXTRA if a.startswith('sam3') for p in ((a, 't1-c2'), *((s, a) for s in SEEDS)))
 GROUPS = (('seq1-4 (all)', TR.ALL_SEQS), ('seq1 (selection)', ('seq1',)), ('seq2-4 (test)', ('seq2', 'seq3', 'seq4')))
 RECOG_N = int(os.environ.get('NFO_RECOG_N', 5))
 

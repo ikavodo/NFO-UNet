@@ -1,5 +1,5 @@
 #!/bin/bash
-# Full-pass protocol: add ONE new arm to an existing fullpass_score.sbatch run without rescoring recognition for the
+# Full-pass protocol: add new arm(s) (ARM, space-separated) to an existing fullpass_score.sbatch run without rescoring recognition for the
 # others (recognition is per stack and per arm, so the other arms' rows do not change; same env, same YOLO).
 # Box AUC is cheap and rescored for all arms (box_gt.csv is rewritten whole); recognition runs for ARM only and its rows
 # replace ARM's rows in recog_N5_uniform_meanfill_fp.csv (a copy of the old file is kept as ..._fp_prev.csv).
@@ -18,7 +18,7 @@ set -e
 PYTHON=${PYTHON:-/home/wiss/akid/miniconda3/envs/comp_vis/bin/python3}
 export OMP_NUM_THREADS=8 PYTHONPATH=. NFO_RUN=fullpass
 ARM=${ARM:?set ARM, e.g. ARM=b0trk-c2}
-ARMS="b0-c2 t1-c2 $ARM trkbox trk adapter-pf adapter-s1 adapter-s2 adapter-pf-noC adapter-s1-noC adapter-s2-noC"
+ARMS=$(echo b0-c2 t1-c2 b0trk-c2 $ARM trkbox trk adapter-pf adapter-s1 adapter-s2 adapter-pf-noC adapter-s1-noC adapter-s2-noC | tr ' ' '\n' | awk '!s[$0]++' | xargs)   # all report arms (box_gt.csv is rewritten whole), no duplicates
 D=results/benchmark/fullpass/downstream
 [ -f $D/recog_N5_uniform_meanfill_fp.csv ] || { echo "no $D/recog_N5_uniform_meanfill_fp.csv: run fullpass_score.sbatch"; exit 1; }
 for A in $ARMS; do                # box and the merged table need all 32 clips of every arm
@@ -27,20 +27,22 @@ for A in $ARMS; do                # box and the merged table need all 32 clips o
 done
 hostname; nvidia-smi --query-gpu=name --format=csv,noheader; date
 "$PYTHON" -m benchmark.nfo_vos.eval.box_metrics score $ARMS
-NFO_RECOG_TAG=_fp_add "$PYTHON" -m benchmark.nfo_vos.eval.recognition 5 uniform "$ARM"
-"$PYTHON" - "$ARM" <<'EOF'
+NFO_RECOG_TAG=_fp_add "$PYTHON" -m benchmark.nfo_vos.eval.recognition 5 uniform $ARM
+"$PYTHON" - $ARM <<'EOF'
 import csv, shutil, sys
-arm, d = sys.argv[1], 'results/benchmark/fullpass/downstream'
+arms, d = sys.argv[1:], 'results/benchmark/fullpass/downstream'
 old, new = f'{d}/recog_N5_uniform_meanfill_fp.csv', f'{d}/recog_N5_uniform_meanfill_fp_add.csv'
 shutil.copy(old, old.replace('_fp.csv', '_fp_prev.csv'))
-rows = [r for r in csv.DictReader(open(old)) if r['arm'] != arm]
+rows = [r for r in csv.DictReader(open(old)) if r['arm'] not in arms]
 add = list(csv.DictReader(open(new)))
 stacks = lambda rs: {(r['id'], r['frame']) for r in rs}
 ref = stacks([r for r in rows if r['arm'] == 't1-c2'])
-assert stacks(add) == ref, f'{arm}: {len(stacks(add))} stacks vs t1-c2 {len(ref)}; not the same stacks'
+for arm in arms:
+    got = stacks([r for r in add if r['arm'] == arm])
+    assert got == ref, f'{arm}: {len(got)} stacks vs t1-c2 {len(ref)}; not the same stacks'
 with open(old, 'w', newline='') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows + add)
-print(f'merged {len(add)} rows of {arm} into {old}')
+print(f'merged {len(add)} rows of {arms} into {old}')
 EOF
-NFO_RECOG_TAG=_fp "$PYTHON" -m benchmark.nfo_vos.eval.report
+NFO_EXTRA_ARMS="$ARM" NFO_RECOG_TAG=_fp "$PYTHON" -m benchmark.nfo_vos.eval.report
 date
