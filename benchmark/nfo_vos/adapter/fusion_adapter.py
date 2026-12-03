@@ -171,6 +171,7 @@ def with_feat(agg, f, fixed=False):
 
 
 AMODAL = os.environ.get('AMODAL') == '1'   # training-only amodal aux head (findings §10.x 24), λ = 1
+AM_FULL = os.environ.get('AM_FULL') == '1'   # g's target = full amodal S, weight 1 everywhere (plan 2026-12-03 Task 1)
 
 
 class AmHead(nn.Module):
@@ -184,13 +185,24 @@ class AmHead(nn.Module):
         return self.h(torch.cat([o['_x4'], F.interpolate(o['_x16'], scale_factor=4, mode='bilinear', align_corners=False)], 1))
 
 
-def am_loss(head, o, f, omega_only=False):
+def am_loss(head, o, f, omega_only=False, full=None):
     """Amodal loss restricted to what history can supply: weight 1 on Ω (hidden at t, visible in the aligned history; Om4) and on
-    background outside S, 0 on V and on unrecoverable hidden cells. None if Ω is (almost) empty."""
+    background outside S, 0 on V and on unrecoverable hidden cells. None if Ω is (almost) empty.
+    full (default AM_FULL): the full amodal mask S with weight 1 everywhere and no Ω skip (g on the frozen adapter)."""
+    if AM_FULL if full is None else full:
+        return loss_fn(head(o).float(), f['S'], torch.ones_like(f['S'], dtype=torch.float32))
     Wa = f['Om4'][:, 0].float() if omega_only else (1 - f['S'].float()) + f['Om4'][:, 0].float()
     if f['Om4'].sum() < 50:
         return None
     return loss_fn(head(o).float(), f['S'], Wa)
+
+
+def freeze_net(net, ckpt):
+    """Load a pixel-adapter checkpoint into net and freeze it (only a head trained on its trunk learns)."""
+    sd = torch.load(ckpt, map_location='cuda')
+    net.load_state_dict(sd['fusion'] if 'fusion' in sd else sd)
+    net.requires_grad_(False)
+    return net
 
 
 def train_step(pred, net, agg, raw, rng, lam=1.0, max_targets=32, am=None, lam_mass=None):
@@ -366,7 +378,9 @@ def main(steps=1500, seed=0, eval_every=100, max_targets=32, n_val_fast=12, test
             agg.requires_grad_(False); agg.eval(); lam = lam_mass = 0.0
     n_par = sum(p_.numel() for p_ in net.parameters()) + (sum(p_.numel() for p_ in agg.parameters()) if agg else 0)
     am = AmHead().cuda() if AMODAL else None
-    groups = [{'params': list(net.parameters()) + (list(am.parameters()) if am is not None else [])}] + ([{'params': list(agg.parameters())}] if agg and any(p_.requires_grad for p_ in agg.parameters()) else [])
+    if os.environ.get('FREEZE_NET'):                              # g on a frozen adapter: only the head learns
+        freeze_net(net, os.environ['FREEZE_NET'])
+    groups = [{'params': [p_ for p_ in net.parameters() if p_.requires_grad] + (list(am.parameters()) if am is not None else [])}] + ([{'params': list(agg.parameters())}] if agg and any(p_.requires_grad for p_ in agg.parameters()) else [])
     opt = torch.optim.AdamW(groups, lr=3e-4, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
     scaler = torch.amp.GradScaler('cuda', enabled=AMP == torch.float16)
@@ -377,7 +391,7 @@ def main(steps=1500, seed=0, eval_every=100, max_targets=32, n_val_fast=12, test
     sel = fusion_nfo.items('select', pred, feat=agg is not None)
     out = os.environ.get('RUN_DIR') or f'{OUT}/{"feat" if agg else "token"}_seed{seed}'
     stop = int(os.environ.get('STOP', steps))                     # end early at a pre-fixed step, schedule still over `steps`
-    save = lambda p: torch.save(({'fusion': net.state_dict(), 'agg': agg.state_dict(), 'tie': bool(getattr(agg, 'tie', False))} | ({'am': am.state_dict()} if am is not None else {})) if agg else net.state_dict(), p)
+    save = lambda p: torch.save(({'fusion': net.state_dict(), 'agg': agg.state_dict(), 'tie': bool(getattr(agg, 'tie', False))} | ({'am': am.state_dict()} if am is not None else {})) if agg else ({'fusion': net.state_dict(), 'am': am.state_dict()} if am is not None else net.state_dict()), p)
     os.makedirs(out, exist_ok=True)
     print(f'params {n_par}; val clips {len(val)} fast / {len(val_all)} final; seq1 select frames {len(sel)}', flush=True)
     rng, log, best, t0 = np.random.default_rng(seed), [], (-1.0, None), time.time()

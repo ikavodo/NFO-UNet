@@ -88,6 +88,7 @@ def window_feats(pred, t):
 def masks_from_arrays(pred, net, Xn, bg, g, tau=3.5, noC=False, hist=6, feats=None, aux=None, noA=False, probe=None):
     from benchmark.nfo_vos.adapter.feat_integral import shift_keys
     agg = getattr(net, 'agg', None)       # learned feature integral (eval/dump_arms.load_net of a FEAT checkpoint)
+    amh = getattr(net, 'am', None)        # amodal head g (pixel path): its mask replaces the decoder's; no history: tracker box
     """fast_masks on arrays: Xn = list of [H, W] uint8 gray frames, bg = empty scene [H, W], g = t0 box (x0, y0, x1, y1) px.
     feats: per-frame (f16, f8, f4) from a caller that already ran the image encoder on the same 1024² input (shares the
     pass, eval/dual_expert.py); None encodes here. aux: a list that receives one dict of per-frame signals (decoder IoU
@@ -172,8 +173,10 @@ def masks_from_arrays(pred, net, Xn, bg, g, tau=3.5, noC=False, hist=6, feats=No
                 if probe is not None:                     # tools/feat_probe_nfo: the adapter's inputs of frame j
                     probe(j, f)
                 o = net(f, sam=pred.model)
-                low = decode(pred.model, o, token=o['token'], aux=da)
+                low = decode(pred.model, o, token=o['token'], aux=da) if amh is None else amh(o)
         out[j] = cv2.resize(low[0, 0].float().cpu().numpy(), (W, H), interpolation=cv2.INTER_LINEAR) > 0
+        if amh is not None and j < hist:
+            b = np.round(box / S1).astype(int); out[j] = False; out[j, max(b[1], 0):b[3] + 1, max(b[0], 0):b[2] + 1] = True
         if aux is not None:
             aux.append(dict(j=j, adapter=bool(j >= hist and net is not None), pred_iou=float(da[0][0]), obj=float(da[0][1]),
                             box=(box / S1).tolist(), **box_signals(Gg[j], mass, box / S1)))

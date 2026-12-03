@@ -42,7 +42,8 @@ ARM_CKPT = {'adapter-pf': CKPT, 'adapter-s1': f'{CKPT_DIR}/token_seed1/fusion_it
             'adapter-feattie-s2': f'{CKPT_DIR}/feat_tie_seed2/fusion_it200.pt',
             # pixel adapter + training-only amodal aux head (findings §10.x 29; the head is not in the checkpoint)
             'adapter-pfam': f'{CKPT_DIR}/token_am_seed0/fusion_it200.pt', 'adapter-pfam-s1': f'{CKPT_DIR}/token_am_seed1/fusion_it200.pt',
-            'adapter-pfam-s2': f'{CKPT_DIR}/token_am_seed2/fusion_it200.pt'}
+            'adapter-pfam-s2': f'{CKPT_DIR}/token_am_seed2/fusion_it200.pt',
+            'adapter-pf-g': f'{CKPT_DIR}/g_frozen_seed0/fusion_it1000.pt'}   # g on frozen pf: masks = g's amodal mask
 
 
 @functools.lru_cache(maxsize=4)                    # several windows of one arm in one process: load once
@@ -51,6 +52,11 @@ def load_net(pred, ckpt):
     net.agg, which inference.masks_from_arrays then uses instead of the pixel integral image (one encoder pass)."""
     net = Fusion().cuda(); net.init_fallback(pred.model)
     sd = torch.load(ckpt)
+    if isinstance(sd, dict) and 'fusion' in sd and 'agg' not in sd:   # pixel adapter + amodal head g (plan 2026-12-03 Task 1)
+        from benchmark.nfo_vos.adapter.fusion_adapter import AmHead
+        net.load_state_dict(sd['fusion'])
+        net.am = AmHead().cuda().eval(); net.am.load_state_dict(sd['am'])
+        return net.eval()
     if isinstance(sd, dict) and 'fusion' in sd:
         from benchmark.nfo_vos.adapter.feat_integral import FeatIntegral
         net.load_state_dict(sd['fusion'])

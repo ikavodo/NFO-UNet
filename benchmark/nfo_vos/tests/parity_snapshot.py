@@ -49,9 +49,12 @@ def save(path):
     d = FD.build(pred, raw, max_targets=4, rng=np.random.default_rng(1))
     snap['build'] = to_np(d)
     buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        report.main()
-    snap['report'] = buf.getvalue()
+    try:                                  # the report needs cluster-only recognition CSVs; absent on the laptop
+        with contextlib.redirect_stdout(buf):
+            report.main()
+        snap['report'] = buf.getvalue()
+    except FileNotFoundError as e:
+        snap['report'] = f'skipped: {e}'
     pickle.dump(snap, open(path, 'wb'))
     print('saved', path, sorted(snap))
 
