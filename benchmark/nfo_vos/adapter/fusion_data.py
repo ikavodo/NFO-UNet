@@ -51,6 +51,8 @@ def rescale_clip(d, s):
         out = np.zeros((H, W), bool); out[y0:y0 + h, x0:x0 + w] = rs(m) > 0.5; return out
     r = dict(d)
     r['X'] = np.stack([place(x) for x in d['X']])
+    if 'Xt' in d:
+        r['Xt'] = np.stack([place(x) for x in d['Xt']])
     r['bg'] = place(d['bg'])
     if 'warm' in d:
         r['warm'] = np.stack([place(x) for x in d['warm']])
@@ -104,28 +106,111 @@ def clip_raw(spec, rng):
     occ = sample_occlusion(rng)
     occ.update(nh=int(rng.integers(4, 9)), tau=float(rng.uniform(2, 6)), z0='adaptive')   # z0 range [2, 4] broke input parity
     d = rescale_clip(D.make_clip(seq, cam, occ['rho'], seed, flutter=occ['flutter'], clump=occ['clump']), occ['scale'])
-    return dict(X=u8(d['X']), bg=u8(d['bg']), V=d['V'], S=d['S'], boxes=d['boxes'], bxj=D.jitter(d['boxes'], SIGMA_A, rng),
+    return dict(X=u8(d['X']), Xt=u8(d['Xt']), bg=u8(d['bg']), V=d['V'], S=d['S'], boxes=d['boxes'], bxj=D.jitter(d['boxes'], SIGMA_A, rng),
                 modes=rng.choice(4, len(d['X']), p=P_MODES), occ=occ, cid=d['cid'])
 
 
+@torch.no_grad()                    # as SAM2ImagePredictor.set_image_batch: the frozen encoder never records a graph
+def sam_feats(pred, imgs):
+    """(s16, s8, s4) SAM2 features of uint8 gray images [n, H, W] = pred.set_image_batch, with SAM2's transforms (to-tensor,
+    1024² resize, normalise) on the GPU, as at inference (inference.fast_masks.enc); the CPU transforms were 46% of a
+    training step (2026-11-26 profile)."""
+    sam = pred.model
+    x = torch.as_tensor(np.asarray(imgs), device='cuda').float().div(255)[:, None].expand(-1, 3, -1, -1)
+    _, vf, _, _ = sam._prepare_backbone_features(sam.forward_image(pred._transforms.transforms(x)))
+    if sam.directly_add_no_mem_embed:
+        vf[-1] = vf[-1] + sam.no_mem_embed
+    f4, f8, f16 = [v.permute(1, 2, 0).view(len(x), -1, *s_) for v, s_ in zip(vf, pred._bb_feat_sizes)]
+    return f16, f8, f4
+
+
 def _enc(pred, imgs, chunk=8):
-    rgb = lambda a: [np.stack([x] * 3, -1) for x in a]
     out = [[], [], []]
     for i in range(0, len(imgs), chunk):
-        pred.set_image_batch(rgb(imgs[i:i + chunk]))
-        hr = pred._features['high_res_feats']
-        for o, x in zip(out, (pred._features['image_embed'], hr[1], hr[0])):
+        for o, x in zip(out, sam_feats(pred, imgs[i:i + chunk])):
             o.append(x.half())
     return [torch.cat(o) for o in out]
 
 
+def hist_warps(trk, t, nh, xy=False):
+    """History frames t-nh..t-1 and their shifts onto frame t: Theil–Sen fit of the track over [t-12, t], x only (NFO)
+    or x and y (xy=True, apes)."""
+    hist = list(range(t - nh, t))
+    cs = list(range(max(0, t - 12), t + 1))
+    fx = theil_at(cs, [trk[l, 0] for l in cs], [t] + hist)
+    fy = theil_at(cs, [trk[l, 1] for l in cs], [t] + hist) if xy else None
+    return hist, [np.float32([[1, 0, fx[t] - fx[i]], [0, 1, fy[t] - fy[i] if xy else 0]]) for i in hist]
+
+
 @torch.no_grad()
-def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False):
+def _cover(m, hw):
+    """Area coverage > 0.5 of a native-size mask on the hw × hw feature grid (SAM2 resizes anisotropically to 1024²)."""
+    return cv2.resize(m.astype(np.float32), (hw, hw), interpolation=cv2.INTER_AREA) > 0.5
+
+
+def hidden_recoverable(raw, t, trk, nh):
+    """Target t's history frames and their alignment (hist_warps: the pixel integral's x-only Theil–Sen shift), O = person
+    visible in ≥ 1 aligned history frame, and Ω = S_t ∧ ¬V_t ∧ O: hidden now, seen before (empty in mode 2, where the
+    integral is withheld). Native px. The target of the AMODAL aux loss (fusion_adapter.am_loss) on both paths."""
+    H, W = raw['V'].shape[1:]
+    hist, Ms = hist_warps(trk, t, nh)
+    O = np.zeros((H, W), bool)
+    for i, M in zip(hist, Ms):
+        O |= cv2.warpAffine(raw['V'][i].astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST) > 0
+    return hist, Ms, O, O & raw['S'][t] & ~raw['V'][t] & (raw['modes'][t] != 2)
+
+
+def _feat_inputs(pred, raw, ts, trk, nh, Fs, dev):
+    """Inputs of the learned feature integral for targets ts (build(feat=True)):
+    K16/8/4 [n, nh, C, h, w]   cached features of frames t−nh..t−1, shifted onto t by the x-only Theil–Sen track fit
+                               (hist_warps; dx in the 1024 frame), bilinear (feat_integral.shift_keys; G0, 2026-11-19)
+    Kvalid16 [n, nh, 1, 64, 64] source cell inside the image; all False for mode-2 targets (integral image withheld)
+    age [n, nh]                nh..1
+    T16/8/4 [n, C, h, w]       features of Xt (frame t, same noise and sway, no occluder): the clean-feature target
+    Om16/8/4 [n, 1, h, w]      hidden-recoverable person cells: S_t ∧ ¬V_t ∧ (∪_k V_k warped onto t), coverage > 0.5
+    Vis16 [n, 1, 64, 64]       visible person cells (the loss floor)
+    O4 [n, 256, 256]           person visible in ≥ 1 aligned history frame (area fraction; 0 for mode 2): mass target
+    phase [n, nh]              dx/16 − round(dx/16): each key's sub-cell phase at stride 16
+    mu16 [1, 256, 1, 1]        SAM2's no_mem_embed (centring for stride-16 cosines)"""
+    from benchmark.nfo_vos.adapter.feat_integral import shift_keys
+    H, W = raw['X'].shape[1:]
+    hidx, dx, Om, Vis, Os = [], [], {s: [] for s in ('16', '8', '4')}, [], []
+    for t in ts:
+        hist, Ms, O, hid = hidden_recoverable(raw, t, trk, nh)
+        hidx.append(hist); dx.append([M[0, 2] * 1024 / W for M in Ms])
+        Os.append(np.clip(cv2.resize(O.astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA), 0, 1) * (raw['modes'][t] != 2))
+        for s, hw in (('16', 64), ('8', 128), ('4', 256)):
+            Om[s].append(_cover(hid, hw))
+        Vis.append(_cover(raw['V'][t], 64))
+    hidx = torch.as_tensor(hidx, device=dev); dx = torch.as_tensor(np.float32(dx), device=dev)
+    o = {}
+    for s, Fx in zip(('16', '8', '4'), Fs):
+        o[f'K{s}'], v = shift_keys(Fx[hidx], dx, int(s))
+        if s == '16':
+            o['Kvalid16'] = v & torch.as_tensor(raw['modes'][ts] != 2, device=dev)[:, None, None, None, None]
+        o[f'Om{s}'] = torch.as_tensor(np.stack(Om[s]), device=dev)[:, None]
+    o['Vis16'] = torch.as_tensor(np.stack(Vis), device=dev)[:, None]
+    o['O4'] = torch.as_tensor(np.stack(Os), device=dev)                       # target of the evidence mass (mass_loss)
+    o['phase'] = dx / 16 - torch.round(dx / 16)                               # sub-cell shift phase at s16 (G0)
+    o['age'] = torch.arange(nh, 0, -1, device=dev).repeat(len(ts), 1)
+    with torch.autocast('cuda', dtype=AMP):
+        T16, T8, T4 = _enc(pred, raw['Xt'][ts])
+    o.update(T16=T16, T8=T8, T4=T4)                     # half: only gathered Ω cells enter the (float) cosine
+    o['mu16'] = pred.model.no_mem_embed.detach().float().reshape(1, -1, 1, 1)
+    return o
+
+
+def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, feat=False, with_pixel=False, omega=False):
     """GPU side of one clip, the test-time path: encode every frame once (+ the empty scene); kernel-f16 tracker
     (adapter/tracker.kernel_track on 1 − cos(F_t, F_B)) from the jittered t0 box; for each target t, x-only Theil–Sen
     on the track over [t-12, t] aligns frames t-n_h..t-1 into V̂'s gated integral image (integral_image_and_mass with the clip's
     τ, z0); the integral images are encoded. Each frame's F_t is reused as its own target input, so the encode cost per
-    sample is ≈ (T + K + 1) / K. Returns (f, meta)."""
+    sample is ≈ (T + K + 1) / K. Returns (f, meta).
+    feat=True (learned feature integral, adapter/feat_integral.py): no pixel integral image / no enc(C); instead the cached
+    frame features of each target's history, shifted onto t (K16/8/4, Kvalid16, age), the targets T16/8/4 = features of the
+    noise-matched occluder-free frame Xt, and the hidden-recoverable cells Om16/8/4 (see _feat_inputs). with_pixel=True
+    additionally keeps the pixel integral's features as P16/8/4 and its mass as a_pix (G1 comparison). omega=True (pixel path,
+    AMODAL=1): adds Om4, the hidden-recoverable cells of hidden_recoverable."""
     from concurrent.futures import ThreadPoolExecutor
     from benchmark.nfo_vos.adapter.tracker import kernel_track
     X, bg, occ = raw['X'], raw['bg'], raw['occ']
@@ -133,12 +218,15 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False):
     with torch.autocast('cuda', dtype=AMP):
         F16, F8, F4 = _enc(pred, X)
         B16, B8, B4 = _enc(pred, bg[None])
-    dmap = 1 - torch.nn.functional.cosine_similarity(F16.float(), B16.float(), dim=1)
-    dmap = torch.nn.functional.interpolate(dmap[:, None], size=(H, W), mode='bilinear', align_corners=False)[:, 0].cpu().numpy()
     cx0, cy0, h0 = raw['bxj'][0]
     S0 = raw['S'][0] if raw['S'][0].any() else raw['S'][int(np.argmax(raw['S'].sum((1, 2))))]
     ys, xs = np.nonzero(S0); asp0 = (np.ptp(xs) + 1) / (np.ptp(ys) + 1)
-    trk = kernel_track(dmap, (cx0, cy0), asp0 * h0, h0)
+    if 'track' in raw:                     # given track (apes: GT box centres + noise) instead of the kernel-f16 tracker
+        trk = raw['track']
+    else:
+        dmap = 1 - torch.nn.functional.cosine_similarity(F16.float(), B16.float(), dim=1)
+        dmap = torch.nn.functional.interpolate(dmap[:, None], size=(H, W), mode='bilinear', align_corners=False)[:, 0]
+        trk = kernel_track(dmap, (cx0, cy0), asp0 * h0, h0)
     nh = occ['nh']
     ok = ~np.isnan(raw['boxes']).any(1)
     # all_targets: every frame with history, no GT gate (the memory bank at test time has no V); training default keeps
@@ -150,16 +238,14 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False):
     def comp(t):
         if raw['modes'][t] == 2:
             return bg.astype(np.float32), np.zeros((H, W), np.float32)
-        hist = list(range(t - nh, t))
-        cs = list(range(max(0, t - 12), t + 1))
-        fx = theil_at(cs, [trk[l, 0] for l in cs], [t] + hist)
-        return integral_image_and_mass([X[i].astype(np.float32) for i in hist],
-                                  [np.float32([[1, 0, fx[t] - fx[i]], [0, 1, 0]]) for i in hist], bg.astype(np.float32),
-                                  occ['tau'], occ['z0'])
-    with ThreadPoolExecutor(8) as ex:
-        CA = list(ex.map(comp, ts))
-    with torch.autocast('cuda', dtype=AMP):
-        C16, C8, C4 = _enc(pred, np.stack([u8(c) for c, _ in CA]))
+        hist, Ms = hist_warps(trk, t, nh, occ.get('shift_xy', False))
+        return integral_image_and_mass([X[i].astype(np.float32) for i in hist], Ms, bg.astype(np.float32), occ['tau'], occ['z0'])
+    pix = not feat or with_pixel
+    if pix:
+        with ThreadPoolExecutor(8) as ex:
+            CA = list(ex.map(comp, ts))
+        with torch.autocast('cuda', dtype=AMP):
+            C16, C8, C4 = _enc(pred, np.stack([u8(c) for c, _ in CA]))
     idx = torch.as_tensor(ts, device=dev)
     sc = np.array([1024 / W, 1024 / H] * 2, np.float32)
     boxes = []
@@ -172,21 +258,29 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False):
         boxes.append(np.array([cx - asp * h / 2, cy - h / 2, cx + asp * h / 2, cy + h / 2], np.float32) * sc)
     n = len(ts)
     f = {'X16': F16[idx].float(), 'X8': F8[idx].float(), 'X4': F4[idx].float(),
-         'C16': C16.float(), 'C8': C8.float(), 'C4': C4.float(),
          'B16': B16.float().expand(n, -1, -1, -1), 'B8': B8.float().expand(n, -1, -1, -1), 'B4': B4.float().expand(n, -1, -1, -1),
-         'a': torch.as_tensor(np.stack([a256(a) for _, a in CA]), device=dev),
          'V': torch.as_tensor(np.stack([a256(raw['V'][t]) for t in ts]), device=dev),
          'W': torch.as_tensor(np.stack([loss_weights(raw['S'][t], raw['V'][t]) for t in ts]), device=dev),
+         'S': torch.as_tensor(np.stack([a256(raw['S'][t]) for t in ts]), device=dev),   # amodal target (AMODAL aux loss)
          'box': torch.as_tensor(np.stack(boxes), device=dev),
          'mode': torch.as_tensor(raw['modes'][ts].astype(np.float32), device=dev)}
+    if pix:
+        cf = {'C16': C16.float(), 'C8': C8.float(), 'C4': C4.float(),
+              'a': torch.as_tensor(np.stack([a256(a) for _, a in CA]), device=dev)}
+        f.update({('P' + k[1:] if k[0] == 'C' else 'a_pix'): v for k, v in cf.items()} if feat else cf)
+    if feat:
+        f.update(_feat_inputs(pred, raw, ts, trk, nh, (F16, F8, F4), dev))
+    elif omega:                                     # pixel path + AMODAL aux loss: Ω at s4 only (am_loss reads Om4)
+        f['Om4'] = torch.as_tensor(np.stack([_cover(hidden_recoverable(raw, t, trk, nh)[3], 256) for t in ts]), device=dev)[:, None]
     f['pt'] = torch.stack([(f['box'][:, 0] + f['box'][:, 2]) / 2, (f['box'][:, 1] + f['box'][:, 3]) / 2], 1)
     f['trk'] = torch.as_tensor(trk[ts] * sc[:2], device=dev).float()        # tracker position, 1024 frame
     hb = np.array([asp0 * h0 / 2, h0 / 2], np.float32)                     # tracker box: t0 size, tracker centre
     f['box_trk'] = torch.as_tensor(np.concatenate([trk[ts] - hb, trk[ts] + hb], 1) * sc, device=dev).float()
     Vn = [raw['V'][t] for t in ts]
-    on = [float(np.asarray(f['a'][i].cpu())[a256(Vn[i]) > 0.5].mean()) if Vn[i].any() else np.nan for i in range(n)]
+    A_ = f.get('a', f.get('a_pix'))
+    on = [float(np.asarray(A_[i].cpu())[a256(Vn[i]) > 0.5].mean()) if Vn[i].any() else np.nan for i in range(n)] if A_ is not None else []
     meta = dict(Vn=Vn, ts=ts, cid=raw['cid'], occ=occ, mode=raw['modes'][ts], trk=trk, a_on=on,
-                a_mass=[float(x) for x in f['a'].sum((1, 2)).cpu()])
+                a_mass=[float(x) for x in A_.sum((1, 2)).cpu()] if A_ is not None else [])
     return f, meta
 
 
@@ -213,23 +307,33 @@ class Clips(torch.utils.data.IterableDataset):
 
 
 @torch.no_grad()
-def encode(pred, clips, dev='cuda'):
+def encode(pred, clips, dev='cuda', feat=False):
     """Frozen SAM2 (bf16) on a list of clip batches: features of every target frame X, its integral image C, and each clip's
-    empty scene B (encoded once per clip, broadcast to its frames). Returns one flat batch."""
-    rgb = lambda a: [np.stack([x] * 3, -1) for x in a]
+    empty scene B (encoded once per clip, broadcast to its frames). Returns one flat batch.
+    feat=True (one target per clip, NFO hand items with 'hist' / 'dx1024'): no C encode; instead the history keys
+    K16/8/4 shifted onto the target (feat_integral.shift_keys), Kvalid16, age, phase — the inputs of with_feat."""
     f = {}
 
     def run(imgs):
-        pred.set_image_batch(rgb(imgs))
-        hr = pred._features['high_res_feats']
-        return pred._features['image_embed'].float(), hr[1].float(), hr[0].float()
+        return [x.float() for x in sam_feats(pred, imgs)]
 
     with torch.autocast('cuda', dtype=AMP):
-        for key, src in (('X', 'X'), ('C', 'Ct')):
+        for key, src in (('X', 'X'),) + ((('C', 'Ct'),) if not feat else ()):
             parts = [run(c[src]) for c in clips]
             for i, l in enumerate(('16', '8', '4')):
                 f[f'{key}{l}'] = torch.cat([p[i] for p in parts])
         bparts = run([c['bg'] for c in clips])
+        if feat:
+            from benchmark.nfo_vos.adapter.feat_integral import shift_keys
+            hp = [run(c['hist']) for c in clips]
+            dx = torch.as_tensor(np.concatenate([c['dx1024'] for c in clips]), device=dev)
+            for i, l in enumerate(('16', '8', '4')):
+                f[f'K{l}'], v = shift_keys(torch.stack([p[i] for p in hp]), dx, int(l))
+                if l == '16':
+                    f['Kvalid16'] = v
+            nh = dx.shape[1]
+            f['age'] = torch.arange(nh, 0, -1, device=dev).repeat(len(clips), 1)
+            f['phase'] = dx / 16 - torch.round(dx / 16)
         idx = torch.cat([torch.full((len(c['X']),), j) for j, c in enumerate(clips)]).to(dev)
         for i, l in enumerate(('16', '8', '4')):
             f[f'B{l}'] = bparts[i][idx]
