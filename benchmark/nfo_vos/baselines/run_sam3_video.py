@@ -24,7 +24,7 @@ NATIVE_DIR = 'data/nfo_final/nfo_final'
 RUN = os.environ.get('NFO_RUN', 'fullpass')
 TRIALS = f'results/benchmark/{RUN}/trials.json'
 CACHE = f'results/benchmark/{RUN}/masks'
-TEXT = 'person'
+TEXT = os.environ.get('SAM3_TEXT', 'person')   # override only for the pipeline's positive control (e.g. 'tree' on the same clip)
 
 
 def union_mask(outputs, H, W):

@@ -73,6 +73,11 @@ def a256(m):
     return np.clip(cv2.resize(m.astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA), 0, 1)   # area resample overshoots by ~1e-7
 
 
+# Retrained no-integral control (2026-12-03): NOC_TRAIN=1 withholds the integral for every target (C := B, a := 0, as in
+# mode 2), the input inference -noC builds; with a = 0 the token correction (scaled by the mass) is off too
+NOC_TRAIN = os.environ.get('NOC_TRAIN') == '1'
+
+
 def u8(x):
     return np.clip(x, 0, 255).astype(np.uint8)
 
@@ -242,7 +247,7 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, 
         ts = sorted((rng or np.random.default_rng()).choice(ts, max_targets, replace=False))
 
     def comp(t):
-        if raw['modes'][t] == 2:
+        if raw['modes'][t] == 2 or NOC_TRAIN:
             return bg.astype(np.float32), np.zeros((H, W), np.float32)
         hist, Ms = hist_warps(trk, t, nh, occ.get('shift_xy', False), occ.get('stride', 1))
         return integral_image_and_mass([X[i].astype(np.float32) for i in hist], Ms, bg.astype(np.float32), occ['tau'], occ['z0'])
@@ -250,8 +255,11 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, 
     if pix:
         with ThreadPoolExecutor(8) as ex:
             CA = list(ex.map(comp, ts))
-        with torch.autocast('cuda', dtype=AMP):
-            C16, C8, C4 = _enc(pred, np.stack([u8(c) for c, _ in CA]))
+        if NOC_TRAIN:                     # the empty scene's own features, as inference -noC (C := Bf): exact parity
+            C16, C8, C4 = (b.expand(len(ts), *b.shape[1:]) for b in (B16, B8, B4))
+        else:
+            with torch.autocast('cuda', dtype=AMP):
+                C16, C8, C4 = _enc(pred, np.stack([u8(c) for c, _ in CA]))
     idx = torch.as_tensor(ts, device=dev)
     sc = np.array([1024 / W, 1024 / H] * 2, np.float32)
     boxes = []

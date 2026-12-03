@@ -1,6 +1,8 @@
 #!/bin/bash
 # SAM 3 baseline on the 32 fullpass NFO clips (run_sam3_video.py, 'person' text prompt only): one task per clip. Env and HF cache as ../PanAf20K/scripts/sam3_infer.sbatch.
 #   SMOKE=1 sbatch --array=0 benchmark/nfo_vos/baselines/run_sam3_video.sbatch   # 10 frames of clip 0, nothing saved
+#   SMOKE=1 SAM3_TEXT=tree sbatch --export=ALL --array=0 benchmark/nfo_vos/baselines/run_sam3_video.sbatch   # positive control:
+#        foliage must be found if the pipeline works (person found nothing on the smoke clip, 2026-12-03)
 #   sbatch benchmark/nfo_vos/baselines/run_sam3_video.sbatch                        # -> results/benchmark/fullpass/masks/sam3-c2/
 # Then score with the existing fullpass run (same env as its other arms):
 #   ARM=sam3-c2 sbatch --export=ALL benchmark/nfo_vos/eval/fullpass_add_arm.sbatch

@@ -27,6 +27,8 @@ from benchmark.nfo_vos.adapter.inference import fast_masks
 CKPT_DIR = 'results/benchmark/rr/layers_fusion_adapter'
 CKPT = f'{CKPT_DIR}/token_seed0/fusion_it200.pt'
 ARM_CKPT = {'adapter-pf': CKPT, 'adapter-s1': f'{CKPT_DIR}/token_seed1/fusion_it200.pt',
+            # retrained no-integral control (NOC_TRAIN=1, seeds 0/1/2): dump as adapter-nc<k>-noC (C := B, a := 0 = its training input)
+            **{f'adapter-nc{k}': f'{CKPT_DIR}/noCtr_seed{k}/fusion_it200.pt' for k in range(3)},
             'adapter-s2': f'{CKPT_DIR}/token_seed2/fusion_it200.pt',
             # one-pass feature integral (findings §10.x): learned α mix; + refiner (15); all strides + mass (17);
             # + big s16 student (21); + training-only amodal head (24); big student under / trained through the frozen pixel Fusion (23)
