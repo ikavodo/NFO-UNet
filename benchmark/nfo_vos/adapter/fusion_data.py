@@ -132,11 +132,12 @@ def _enc(pred, imgs, chunk=8):
     return [torch.cat(o) for o in out]
 
 
-def hist_warps(trk, t, nh, xy=False):
-    """History frames t-nh..t-1 and their shifts onto frame t: Theil–Sen fit of the track over [t-12, t], x only (NFO)
-    or x and y (xy=True, apes)."""
-    hist = list(range(t - nh, t))
-    cs = list(range(max(0, t - 12), t + 1))
+def hist_warps(trk, t, nh, xy=False, stride=1):
+    """History frames t-stride*nh, .., t-stride and their shifts onto frame t: Theil–Sen fit of the track over
+    [t-12*stride, t], x only (NFO) or x and y (xy=True, apes). stride 1 = NFO; apes 3 (plan 2026-12-03: ape motion
+    0.022 vs NFO 0.075 box widths/frame). Recency weights downstream are by list position, i.e. by step index k."""
+    hist = list(range(t - stride * nh, t, stride))
+    cs = list(range(max(0, t - 12 * stride), t + 1))
     fx = theil_at(cs, [trk[l, 0] for l in cs], [t] + hist)
     fy = theil_at(cs, [trk[l, 1] for l in cs], [t] + hist) if xy else None
     return hist, [np.float32([[1, 0, fx[t] - fx[i]], [0, 1, fy[t] - fy[i] if xy else 0]]) for i in hist]
@@ -153,7 +154,8 @@ def hidden_recoverable(raw, t, trk, nh):
     visible in ≥ 1 aligned history frame, and Ω = S_t ∧ ¬V_t ∧ O: hidden now, seen before (empty in mode 2, where the
     integral is withheld). Native px. The target of the AMODAL aux loss (fusion_adapter.am_loss) on both paths."""
     H, W = raw['V'].shape[1:]
-    hist, Ms = hist_warps(trk, t, nh)
+    occ = raw.get('occ', {})
+    hist, Ms = hist_warps(trk, t, nh, occ.get('shift_xy', False), occ.get('stride', 1))
     O = np.zeros((H, W), bool)
     for i, M in zip(hist, Ms):
         O |= cv2.warpAffine(raw['V'][i].astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST) > 0
@@ -231,14 +233,15 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, 
     ok = ~np.isnan(raw['boxes']).any(1)
     # all_targets: every frame with history, no GT gate (the memory bank at test time has no V); training default keeps
     # the visible-person gate for the loss targets
-    ts = list(range(max(6, nh), T)) if all_targets else [t for t in range(max(6, nh), T) if ok[t] and raw['V'][t].any()]
+    t1 = max(6, nh) * occ.get('stride', 1)                  # first target with a full strided history
+    ts = list(range(t1, T)) if all_targets else [t for t in range(t1, T) if ok[t] and raw['V'][t].any()]
     if max_targets and len(ts) > max_targets:
         ts = sorted((rng or np.random.default_rng()).choice(ts, max_targets, replace=False))
 
     def comp(t):
         if raw['modes'][t] == 2:
             return bg.astype(np.float32), np.zeros((H, W), np.float32)
-        hist, Ms = hist_warps(trk, t, nh, occ.get('shift_xy', False))
+        hist, Ms = hist_warps(trk, t, nh, occ.get('shift_xy', False), occ.get('stride', 1))
         return integral_image_and_mass([X[i].astype(np.float32) for i in hist], Ms, bg.astype(np.float32), occ['tau'], occ['z0'])
     pix = not feat or with_pixel
     if pix:

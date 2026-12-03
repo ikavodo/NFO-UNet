@@ -316,7 +316,8 @@ def _hist_cover(raw, meta, i):
     from benchmark.nfo_vos.adapter.fusion_data import hist_warps
     t = meta['ts'][i]; S, V = raw['S'][t], raw['V'][t]; H, W = S.shape
     O = np.zeros((H, W), bool)
-    for k, M in zip(*hist_warps(meta['trk'], t, meta['occ']['nh'])):
+    oc = meta['occ']
+    for k, M in zip(*hist_warps(meta['trk'], t, oc['nh'], oc.get('shift_xy', False), oc.get('stride', 1))):
         O |= cv2.warpAffine(raw['V'][k].astype(np.uint8), M, (W, H), flags=cv2.INTER_NEAREST) > 0
     n = max(int(S.sum()), 1)
     return dict(vis=float(V.sum() / n), rec=float((O & S & ~V).sum() / n))
