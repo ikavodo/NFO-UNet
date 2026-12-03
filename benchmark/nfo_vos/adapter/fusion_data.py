@@ -112,11 +112,14 @@ def clip_raw(spec, rng):
 
 @torch.no_grad()                    # as SAM2ImagePredictor.set_image_batch: the frozen encoder never records a graph
 def sam_feats(pred, imgs):
-    """(s16, s8, s4) SAM2 features of uint8 gray images [n, H, W] = pred.set_image_batch, with SAM2's transforms (to-tensor,
+    """(s16, s8, s4) SAM2 features of uint8 gray [n, H, W] or RGB [n, H, W, 3] images = pred.set_image_batch, with SAM2's transforms (to-tensor,
     1024² resize, normalise) on the GPU, as at inference (inference.fast_masks.enc); the CPU transforms were 46% of a
     training step (2026-11-26 profile)."""
     sam = pred.model
-    x = torch.as_tensor(np.asarray(imgs), device='cuda').float().div(255)[:, None].expand(-1, 3, -1, -1)
+    x = torch.as_tensor(np.asarray(imgs), device='cuda').float().div(255)
+    # colour RGB [n,H,W,3] (contiguous NCHW) or gray (stride-0 expand, the NFO path, kept bit-identical). The layouts pick
+    # different conv kernels: gray replicated to RGB differs from gray by 5e-4 relative mean (measured 2026-12-03); equal values
+    x = x.permute(0, 3, 1, 2).contiguous() if x.ndim == 4 else x[:, None].expand(-1, 3, -1, -1)
     _, vf, _, _ = sam._prepare_backbone_features(sam.forward_image(pred._transforms.transforms(x)))
     if sam.directly_add_no_mem_embed:
         vf[-1] = vf[-1] + sam.no_mem_embed
@@ -216,7 +219,7 @@ def build(pred, raw, max_targets=None, rng=None, dev='cuda', all_targets=False, 
     from concurrent.futures import ThreadPoolExecutor
     from benchmark.nfo_vos.adapter.tracker import kernel_track
     X, bg, occ = raw['X'], raw['bg'], raw['occ']
-    T, H, W = X.shape
+    T, H, W = X.shape[:3]
     with torch.autocast('cuda', dtype=AMP):
         F16, F8, F4 = _enc(pred, X)
         B16, B8, B4 = _enc(pred, bg[None])

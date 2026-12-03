@@ -64,7 +64,7 @@ def kernel_track(maps, c0, w0, h0):
 def feat_maps(pred, frames, bg):
     """[T, H, W] foreground maps 1 − cos(F_t, F_B) on SAM2.1 b+ image_embed (stride 16), bilinear to native."""
     up = lambda c: torch.nn.functional.interpolate(c[None, None], size=frames.shape[1:3], mode='bilinear', align_corners=False)[0, 0]
-    rgb = lambda x: np.stack([np.clip(x, 0, 255).astype(np.uint8)] * 3, -1)
+    rgb = lambda x: np.clip(x, 0, 255).astype(np.uint8) if x.ndim == 3 else np.stack([np.clip(x, 0, 255).astype(np.uint8)] * 3, -1)   # RGB or gray
     with torch.inference_mode():
         pred.set_image(rgb(bg))
         B16 = pred._features['image_embed'][0].float()

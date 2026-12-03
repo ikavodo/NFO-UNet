@@ -22,6 +22,13 @@ def integral_image_and_mass(imgs, Ms, bg, tau=None, z0=3.0):
         z = robust_z(img, bg)                 # invariant to the scene's nuisance level (train / test parity, 2026-10-16)
         th = max(3.0, float(np.percentile(z, 90))) if z0 == 'adaptive' else z0
         return 1 / (1 + np.exp(-(z - th)))
+    if imgs[0].ndim == 3:                 # colour (apes, plan 2026-12-03 Task 3): gate on luminance, blend each channel
+        luma = lambda x: cv2.cvtColor(x.astype(np.float32), cv2.COLOR_RGB2GRAY)
+        bg = luma(bg)
+        G = np.stack([wa(gate(luma(img)), M) for img, M in zip(imgs, Ms)])
+        raw, mass = (w[..., None] * A).sum(0), (w * G).sum(0)
+        C = np.where(mass[..., None] > 1e-6, (w[..., None] * G[..., None] * A).sum(0) / np.maximum(mass, 1e-6)[..., None], raw)
+        return C, np.clip(mass, 0, 1)
     G = np.stack([wa(gate(img), M) for img, M in zip(imgs, Ms)])
     raw, mass = (w * A).sum(0), (w * G).sum(0)
     C = np.where(mass > 1e-6, (w * G * A).sum(0) / np.maximum(mass, 1e-6), raw)
