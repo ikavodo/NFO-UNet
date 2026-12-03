@@ -896,6 +896,14 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
    masks are reused. Caveat: an 8-crossing percentile bootstrap under-covers; the lower bound +0.002 is a gate, not
    evidence. Stage 2: `bash benchmark/nfo_vos/adapter/pfam_heldout.sh` (seeds 0–2 + -noC on crossings 8–31, scored with
    B0, T1, pf seeds in one job, stride 2 → comparable to the headline table).
+   **Result, held-out seq2–4 (job 2065190, 24 crossings, 3 seeds, stride 2; seed-mean paired crossing bootstrap): FAILS the
+   pre-registered bar on box AUC.** Box AUC pfam 0.670 / 0.696 / 0.695 vs pf 0.717 / 0.724 / 0.718: **−0.033 [−0.038, −0.028]**,
+   0 of 24 crossings better (bar ≥ −0.01). Recognition conf 0.719 / 0.729 / 0.718 vs 0.689 / 0.696 / 0.698: **+0.028 [+0.020,
+   +0.036]**, all 3 seeds +0.020 to +0.034; vs T1 +0.035 [+0.017, +0.053] (pf − T1 +0.007 [−0.013, +0.026]). AP50 0.936 /
+   0.950 / 0.942 vs 0.916 / 0.916 / 0.917. P@20 +0.010 [−0.002, +0.022] (flat). Reliance (C − noC): box +0.070 vs +0.029,
+   recognition +0.045 vs +0.019. So the aux head makes the reader use C more, and trades box AUC for recognition. Open: is the
+   recognition gain better visible segmentation or larger masks (more pixels in the stack)? Decided by hand J / P / R on the
+   seq2–4 hand frames + mask-area ratio pfam / pf (cluster, CPU, existing masks).
 
 30. **Recognition scoring: non-overlapping stacks by default, unused median dropped (2026-12-01, laptop).** `eval/recognition.py`
    default stride ⌊N/2⌋ = 2 → N = 5 (as in the student / thesis scorer); `NFO_RECOG_STRIDE=2` reproduces earlier tables.
