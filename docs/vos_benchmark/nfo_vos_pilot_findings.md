@@ -984,3 +984,10 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     the first switch metric counted overlap frames (offsets, not switches); the stack-consistency velocity estimate (b)
     failed on single crossings (v̂ = 0 on most frames, median error 4.5 px/frame; static gated pixels align at v = 0) and
     is off.
+    **Equal-information arm sam3box (2026-12-04, jobs 2067574 + 2067575):** SAM 3 tracker mode with B0's t0 GT box (corners,
+    labels 2/3) + point p*; 32 clips, ≈ 168 ms/frame, 1 object on every frame (2 empty frames in total). seq2–4: hand J
+    0.748, box AUC 0.654, recog conf **0.728** (SAMURAI 0.741 / 0.615 / 0.687). sam3box − SAMURAI: box AUC +0.039 [0.008,
+    0.081], recog conf +0.040 [0.022, 0.061], hand J +0.006 (n.s.). Layer-SAM − sam3box (seeds 0/1/2): box AUC +0.064 /
+    +0.070 / +0.064 (all CI > 0), hand J +0.022 / +0.023 / +0.016 (seed 2 n.s.), **recog conf −0.039 / −0.032 / −0.030 (all
+    CI < 0)**. SAM 3 with the same prompt is the strongest baseline; Layer-SAM keeps localisation and visible-part J, loses
+    recognition. seq1: sam3box 0.561 / 0.604 / 0.659.

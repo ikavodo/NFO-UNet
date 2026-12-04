@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from benchmark.nfo_vos.overlay.compose import IMG, cases, composite, empty_scene, frames, gate, _draw
+from benchmark.nfo_vos.overlay.compose import IMG, cases, composite, empty_scene, frames, gate, _draw   # noqa: F401 (gate: vel_hat)
 
 K, TAU, VMAX, SWITCH, MASS_MIN, T_STEP = 6, 3.5, 20, 5, 0.25, 3
 OUT = 'results/benchmark/overlay'
@@ -71,46 +71,69 @@ def _vel(box, t, n=6):
     return float(np.nanmedian(d)) if np.isfinite(d).any() else np.nan
 
 
-def run_case(c, pred):
-    from benchmark.nfo_vos.adapter.tracker import feat_maps, kernel_track
-    o = composite(c); X, ba, bb = o['X'], o['box_a'], o['box_b']
-    Ea = empty_scene(c['a']); g0 = ba[0]
-    c0, w0, h0 = ((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2), g0[2] - g0[0], g0[3] - g0[1]
-    trk = kernel_track(feat_maps(pred, X, Ea), c0, w0, h0)
-    ca = (ba[:, :2] + ba[:, 2:]) / 2; hA = np.nanmedian(ba[:, 3] - ba[:, 1])
-    err = np.nanmedian(np.linalg.norm(trk - ca, axis=1)) / hA
-    os.makedirs(f'{OUT}/tracks', exist_ok=True)
-    np.savez(f"{OUT}/tracks/{c['kind']}_{c['a']['id']}_{c['b']['id']}.npz", trk=trk, box_a=ba, box_b=bb)
-    disc, disc_ov = [], []
-    G = np.stack([gate(x, Ea) for x in X]) if VEL else None
-    for t in (range(K, len(X), T_STEP) if VEL else ()):
-        if np.isnan(ba[t, 0]) or np.isnan(bb[t, 0]):
-            continue
-        va, vb = _vel(ba, t), _vel(bb, t) if c['r'] else 0.0
-        if not (np.isfinite(va) and np.isfinite(vb)) or abs(va - vb) < 1:
-            continue
-        vh = vel_hat(X, G, ba[t], t)
-        ok = abs(vh - va) < abs(vh - vb); disc.append(ok)
-        if min(ba[t, 2], bb[t, 2]) > max(ba[t, 0], bb[t, 0]):      # boxes overlap in x
-            disc_ov.append(ok)
-    return dict(trk=trk, row=dict(id=c['a']['id'], b=c['b']['id'], kind=c['kind'], gait_a=c['a']['gait'],
-                                  gait_b=c['b']['gait'], switched=switched(trk, ba, bb), err=err,
-                                  disc=np.mean(disc) if disc else np.nan, n_disc=len(disc),
-                                  disc_ov=np.mean(disc_ov) if disc_ov else np.nan, n_ov=len(disc_ov)), o=o)
+def maps16(pred, frames, bg):
+    """tracker.feat_maps before its bilinear upsampling: [T, h, w] 1 − cos(F_t, F_B), float16 (cache)."""
+    import torch
+    from benchmark.nfo_vos.adapter.tracker import BATCH
+    rgb = lambda x: np.stack([np.clip(x, 0, 255).astype(np.uint8)] * 3, -1)
+    with torch.inference_mode():
+        pred.set_image(rgb(bg)); B16 = pred._features['image_embed'][0].float(); m = []
+        for i in range(0, len(frames), BATCH):
+            pred.set_image_batch([rgb(x) for x in frames[i:i + BATCH]])
+            m += [(1 - torch.nn.functional.cosine_similarity(a, B16, dim=0)).cpu().numpy() for a in pred._features['image_embed'].float()]
+    return np.stack(m).astype(np.float16)
 
 
-def control(a, pred):
-    """The tracker on A alone: median centre error in A-box heights."""
-    from benchmark.nfo_vos.adapter.tracker import feat_maps, kernel_track
+def up(m, size=(600, 800)):
+    import torch
+    return torch.nn.functional.interpolate(torch.as_tensor(m.astype(np.float32))[:, None], size=size, mode='bilinear',
+                                           align_corners=False)[:, 0]
+
+
+def cached_maps(name, X, bg, pred):
+    p = f'{OUT}/maps/{name}.npz'
+    if not os.path.exists(p):
+        os.makedirs(f'{OUT}/maps', exist_ok=True); np.savez_compressed(p, m=maps16(pred, X, bg))
+    return up(np.load(p)['m'])
+
+
+def track(maps, box0, alpha):
+    from benchmark.nfo_vos.adapter.tracker import kernel_track
+    g = box0
+    return kernel_track(maps, ((g[0] + g[2]) / 2, (g[1] + g[3]) / 2), g[2] - g[0], g[3] - g[1], alpha=alpha)
+
+
+def post_meeting(trk, ba, bb):
+    """After A's middle frame, on frames where the boxes are apart: fraction with the tracker nearer B; median centre error
+    before / after the middle frame (A-box heights)."""
+    ca, cb = (ba[:, :2] + ba[:, 2:]) / 2, (bb[:, :2] + bb[:, 2:]) / 2; T = len(trk); post = np.arange(T) > T // 2
+    sep = np.linalg.norm(ca - cb, axis=1) > ((ba[:, 2] - ba[:, 0]) + (bb[:, 2] - bb[:, 0])) / 2
+    e = np.linalg.norm(trk - ca, axis=1) / np.nanmedian(ba[:, 3] - ba[:, 1])
+    onb = (np.linalg.norm(trk - cb, axis=1) < np.linalg.norm(trk - ca, axis=1))[post & sep]
+    return dict(onB=onb.mean() if len(onb) else np.nan, err_pre=np.nanmedian(e[~post]), err_post=np.nanmedian(e[post]))
+
+
+def run_case(c, pred, alphas):
+    o = composite(c); name = f"{c['kind']}_{c['a']['id']}_{c['b']['id']}"
+    M = cached_maps(name, o['X'], empty_scene(c['a']), pred); rows = []
+    for al in alphas:
+        trk = track(M, o['box_a'][0], al)
+        rows.append(dict(id=c['a']['id'], b=c['b']['id'], kind=c['kind'], alpha=al, switched=switched(trk, o['box_a'], o['box_b']),
+                         **post_meeting(trk, o['box_a'], o['box_b'])))
+        np.savez(f'{OUT}/tracks/{name}_a{al}.npz', trk=trk, box_a=o['box_a'], box_b=o['box_b'])
+    return rows, o, trk
+
+
+def control(a, pred, alphas):
+    """The tracker on A alone: median centre error in A-box heights, per alpha."""
     from benchmark.nfo_vos.overlay.compose import boxes
-    X, ba, Ea = frames(a['id']), boxes(a), empty_scene(a); g0 = ba[0]
-    trk = kernel_track(feat_maps(pred, X, Ea), ((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2), g0[2] - g0[0], g0[3] - g0[1])
-    return np.nanmedian(np.linalg.norm(trk - (ba[:, :2] + ba[:, 2:]) / 2, axis=1)) / np.nanmedian(ba[:, 3] - ba[:, 1])
+    ba = boxes(a); M = cached_maps(f"alone_{a['id']}", frames(a['id']), empty_scene(a), pred)
+    h = np.nanmedian(ba[:, 3] - ba[:, 1])
+    return {al: float(np.nanmedian(np.linalg.norm(track(M, ba[0], al) - (ba[:, :2] + ba[:, 2:]) / 2, axis=1)) / h) for al in alphas}
 
 
-def switch_montage(c, r, out, n=8):
-    o, trk = r['o'], r['trk']; ts = np.linspace(0, len(o['X']) - 1, n).astype(int)
-    tiles = []
+def switch_montage(c, o, trk, out, n=8):
+    ts = np.linspace(0, len(o['X']) - 1, n).astype(int); tiles = []
     for t in ts:
         im = _draw(o['X'][t], o, t, True); cv2.circle(im, tuple(int(v) for v in trk[t]), 9, (255, 0, 255), -1); tiles.append(im)
     img = cv2.resize(np.hstack(tiles), None, fx=0.4, fy=0.4, interpolation=cv2.INTER_AREA)
@@ -119,20 +142,22 @@ def switch_montage(c, r, out, n=8):
     cv2.imwrite(out, img, [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
-def main():
+def main(alphas=(0.0, 0.25, 0.5)):
     from benchmark.nfo_vos.adapter.fusion_adapter import image_predictor
-    pred = image_predictor(); os.makedirs(OUT, exist_ok=True); os.makedirs(IMG, exist_ok=True)
+    pred = image_predictor(); os.makedirs(f'{OUT}/tracks', exist_ok=True); os.makedirs(IMG, exist_ok=True)
     C = cases(); rows = []
-    ctrl = {a['id']: control(a, pred) for a in {c['a']['id']: c['a'] for c in C}.values()}
-    print('control (tracker on A alone), median centre error / box height:', {k: round(v, 2) for k, v in ctrl.items()}, flush=True)
+    ctrl = {a['id']: control(a, pred, alphas) for a in {c['a']['id']: c['a'] for c in C}.values()}
+    print('control (A alone), median centre error / box height:', ctrl, flush=True)
     for i, c in enumerate(C):
-        r = run_case(c, pred); rows.append(r['row'])
-        if r['row']['switched']:
-            switch_montage(c, r, f"{IMG}/switch_{c['kind']}_{c['a']['id']}_{c['b']['id']}.jpg")
-        print(i, r['row'], flush=True)
-    D = pd.DataFrame(rows); D['err_ctrl'] = D.id.map(ctrl); D.to_csv(f'{OUT}/screen.csv', index=False)
-    print(D.groupby(['kind', D.gait_a + '/' + D.gait_b]).agg(n=('id', 'size'), switch=('switched', 'mean'), err=('err', 'median'),
-                                err_ctrl=('err_ctrl', 'median'), disc=('disc', 'mean'), disc_ov=('disc_ov', 'mean')).round(3))
+        r, o, trk = run_case(c, pred, alphas); rows += r
+        if r[-1]['switched']:
+            switch_montage(c, o, trk, f"{IMG}/switch_a{alphas[-1]}_{c['kind']}_{c['a']['id']}_{c['b']['id']}.jpg")
+        print(i, r, flush=True)
+    D = pd.DataFrame(rows); D['err_ctrl'] = [ctrl[i][a] for i, a in zip(D.id, D.alpha)]
+    D.to_csv(f'{OUT}/screen_alpha.csv', index=False)
+    E = D[D.id != 'seq1_s1_t317']                       # tracker lost there even alone (findings 34)
+    print(E.groupby(['alpha', 'kind']).agg(n=('id', 'size'), on_B=('onB', lambda x: (x > 0.5).mean()), err_pre=('err_pre', 'median'),
+                                           err_post=('err_post', 'median'), err_ctrl=('err_ctrl', 'median')).round(3))
 
 
 if __name__ == '__main__':

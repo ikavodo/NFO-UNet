@@ -34,10 +34,15 @@ def _theil_sen_next(P):
     return s * n + (np.median(P, 0) - s * np.median(x))            # same rounding order as scipy (int() of the result)
 
 
-def kernel_track(maps, c0, w0, h0):
+def kernel_track(maps, c0, w0, h0, alpha=0.0):
     """maps: [T, H, W] numpy array or torch tensor (searched on its device; the GPU path is 0.5 vs 4.6 ms/frame, identical
     tracks, findings §10.x 25); c0 = t0 centre. Returns [T, 2] centres (numpy). Per frame: integral image (float64), all
-    candidate kernel positions on a stride-2 grid around the prediction scored at once, first maximum in row-major order."""
+    candidate kernel positions on a stride-2 grid around the prediction scored at once, first maximum in row-major order.
+    alpha > 0 (2026-12-04, overlay distractors, findings 34-35): motion prior as SAMURAI's mask selection
+    (samurai sam2/modeling/sam2_base.py:484, weighted = kf_score_weight · IoU_kf + (1 − kf_score_weight) · score; b+ config
+    kf_score_weight 0.25): score = (1 − alpha) · s / max s + alpha · IoU(candidate box, box at the Theil–Sen prediction).
+    The prior starts once the Theil–Sen prediction exists (>= 3 centres); before that the predicted box is the last one and
+    the prior would pin the kernel in place. alpha = 0 is the unchanged tracker."""
     maps = torch.as_tensor(maps)
     T, H, W = maps.shape
     I = torch.zeros(T, H + 1, W + 1, device=maps.device, dtype=torch.float64)
@@ -56,6 +61,10 @@ def kernel_track(maps, c0, w0, h0):
         It = I[t]
         s = (It[y1, x1] - It[y0, x1] - It[y1, x0] + It[y0, x0]) / ((x1 - x0) * (y1 - y0)).clamp(min=1)
         s[(y1 <= y0)[:, 0]] = -float('inf')                               # kernel rows fully outside the frame
+        if alpha and len(P) >= 3:                                          # prior only once a velocity exists
+            ix = (w0 - (xs - pred[0]).abs()).clamp(min=0)[None, :]; iy = (h0 - (cy - pred[1]).abs()).clamp(min=0)[:, None]
+            inter = ix * iy; iou = inter / (2 * w0 * h0 - inter)
+            s = (1 - alpha) * s / s.max().clamp(min=1e-12) + alpha * iou
         k = int(torch.argmax(s))
         out.append(np.array([float(xs[k % len(xs)]), float(cy[k // len(xs)])]))
     return np.array(out)

@@ -70,3 +70,21 @@ def test_switched():
     ca, cb = np.array([10., 20]), np.array([110., 20])
     assert switched(np.array([ca] * 6 + [cb] * 6), ba, bb)
     assert not switched(np.array([ca] * 8 + [cb] * 4), ba, bb)
+
+
+def test_kernel_track_alpha0_unchanged_and_prior_holds():
+    """Two blobs cross (A +4 px/frame, B −4). alpha 0 = the old tracker (switches); equal strength: SAMURAI's 0.25 holds A;
+    B twice as strong as A: 0.25 does not, 0.5 does (switch when (1−α)(s_B − s_A)/s_max > α(IoU_A − IoU_B))."""
+    from benchmark.nfo_vos.adapter.tracker import kernel_track
+    T, H, W = 30, 120, 300
+    def maps(ra):
+        M = np.zeros((T, H, W), np.float32)
+        for t in range(T):
+            M[t, 40:80, 50 + 4 * t:70 + 4 * t] = ra; M[t, 40:80, 230 - 4 * t:250 - 4 * t] = 1.0
+        return M
+    end = lambda M, al: kernel_track(M, (60, 60), 20, 40, alpha=al)[-1, 0]
+    A_end = 60 + 4 * (T - 1)
+    assert np.array_equal(kernel_track(maps(1.0), (60, 60), 20, 40), kernel_track(maps(1.0), (60, 60), 20, 40, alpha=0.0))
+    assert abs(end(maps(1.0), 0.0) - A_end) > 20
+    assert abs(end(maps(1.0), 0.25) - A_end) < 10
+    assert abs(end(maps(0.5), 0.25) - A_end) > 20 and abs(end(maps(0.5), 0.5) - A_end) < 10
