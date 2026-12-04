@@ -273,7 +273,7 @@ def evaluate(pred, net, val, agg=None, am=None):
         for i, Vn in enumerate(meta['Vn']):
             Vt = torch.from_numpy(Vn).cuda()
             St = torch.from_numpy(raw['S'][meta['ts'][i]]).cuda()
-            r = dict(mode=int(meta['mode'][i]), clip=meta['cid'], rho=meta['occ']['rho'], clump=str(meta['occ']['clump']))
+            r = dict(mode=int(meta['mode'][i]), clip=meta['cid'], rho=meta['occ'].get('rho', meta['occ'].get('h')), clump=str(meta['occ'].get('clump')))   # apes: h = planted hidden share
             r.update(_hist_cover(raw, meta, i))
             for a, low in outs.items():
                 pr = F.interpolate(low[i:i + 1].float(), Vt.shape, mode='bilinear', align_corners=False)[0, 0] > 0
@@ -385,16 +385,21 @@ def main(steps=1500, seed=0, eval_every=100, max_targets=32, n_val_fast=12, test
     opt = torch.optim.AdamW(groups, lr=3e-4, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
     scaler = torch.amp.GradScaler('cuda', enabled=AMP == torch.float16)
-    dl = iter(torch.utils.data.DataLoader(Clips('train', seed), batch_size=None, num_workers=6, prefetch_factor=2,
+    ape = os.environ.get('APE') == '1'            # plan 2026-12-03 Task 4: planted ape clips (ape/data.ApeClips), no NFO sets
+    if ape:
+        from itertools import islice
+        from benchmark.nfo_vos.ape.data import ApeClips
+    dl = iter(torch.utils.data.DataLoader(ApeClips(seed) if ape else Clips('train', seed), batch_size=None, num_workers=6, prefetch_factor=2,
                                           collate_fn=_ident, persistent_workers=True))
-    val_all = list(torch.utils.data.DataLoader(Clips('val'), batch_size=None, num_workers=6, collate_fn=_ident))
+    val_all = (list(islice(iter(ApeClips(seed=10_000)), 9)) if ape       # 9 planted val clips: a sanity check, never selection
+               else list(torch.utils.data.DataLoader(Clips('val'), batch_size=None, num_workers=6, collate_fn=_ident)))
     val = val_all[:n_val_fast]
-    sel = fusion_nfo.items('select', pred, feat=agg is not None)
-    out = os.environ.get('RUN_DIR') or f'{OUT}/{"feat" if agg else "token"}_seed{seed}'
+    sel = None if ape else fusion_nfo.items('select', pred, feat=agg is not None)
+    out = os.environ.get('RUN_DIR') or f'{OUT}/{"ape" if ape else "feat" if agg else "token"}_seed{seed}'
     stop = int(os.environ.get('STOP', steps))                     # end early at a pre-fixed step, schedule still over `steps`
     save = lambda p: torch.save(({'fusion': net.state_dict(), 'agg': agg.state_dict(), 'tie': bool(getattr(agg, 'tie', False))} | ({'am': am.state_dict()} if am is not None else {})) if agg else ({'fusion': net.state_dict(), 'am': am.state_dict()} if am is not None else net.state_dict()), p)
     os.makedirs(out, exist_ok=True)
-    print(f'params {n_par}; val clips {len(val)} fast / {len(val_all)} final; seq1 select frames {len(sel)}', flush=True)
+    print(f'params {n_par}; val clips {len(val)} fast / {len(val_all)} final; seq1 select frames {len(sel) if sel else 0}', flush=True)
     rng, log, best, t0 = np.random.default_rng(seed), [], (-1.0, None), time.time()
 
     def validate(it, rows_inp=None):
@@ -406,10 +411,14 @@ def main(steps=1500, seed=0, eval_every=100, max_targets=32, n_val_fast=12, test
             g = np.array(inp['am_gap']); print(f'AMGAP it {it}: L_am(noC) − L_am(C) on Ω {g.mean():+.4f} (pos {np.mean(g > 0):.2f}, {len(g)} clips)', flush=True)
             if inp.get('am_gap_c'):
                 g = np.array(inp['am_gap_c']); print(f'AMGAPC it {it}: Ω-only, C := B with a kept {g.mean():+.4f} (pos {np.mean(g > 0):.2f})', flush=True)
-        s = summarise(rows); ss = fusion_nfo.evaluate(pred, net, sel, agg)
+        s = summarise(rows)
+        print(f"VAL it {it}: " + fmt(s, ('box+pt', 'trk-box', 'adapter')) + f" | ΔJ vs trk-box {s['dJ_trk-box'][0]:+.3f}", flush=True)
+        if sel is None:                              # APE: no NFO selection frames (checkpoint fixed at STOP)
+            s.update(it=it, sec=time.time() - t0, inputs_syn=inp)
+            return s
+        ss = fusion_nfo.evaluate(pred, net, sel, agg)
         s.update(it=it, sec=time.time() - t0, sel=ss, inputs_syn=inp)
         gap_syn = s['adapter']['J'] - s['trk-box']['J']; gap_sel = ss['adapter']['J'] - ss['trk-box']['J']
-        print(f"VAL it {it}: " + fmt(s, ('box+pt', 'trk-box', 'adapter')) + f" | ΔJ vs trk-box {s['dJ_trk-box'][0]:+.3f}", flush=True)
         print(f"SEL it {it}: " + fmt(ss, ('box+pt', 'trk-box', 'adapter', 'adapter-noC')), flush=True)
         print(f"GAP it {it}: adapter − trk-box  synthetic {gap_syn:+.3f}  seq1 {gap_sel:+.3f} | inputs Σa median syn "
               f"{inp['a_mass']:.0f} / seq1 {ss['inputs']['a_mass']:.0f}, a on person syn {inp['a_on']:.2f} / seq1 {ss['inputs']['a_on']:.2f}",
@@ -430,7 +439,7 @@ def main(steps=1500, seed=0, eval_every=100, max_targets=32, n_val_fast=12, test
             s = validate(it)
             log.append(s)
             save(f'{out}/fusion_it{it}.pt')
-            if s['sel']['adapter']['J'] > best[0]:
+            if 'sel' in s and s['sel']['adapter']['J'] > best[0]:
                 best = (s['sel']['adapter']['J'], it)
             json.dump(log, open(f'{out}/log.json', 'w'), indent=1, default=float)
         if it == stop:                                             # diagnostic runs: no selection, no test set

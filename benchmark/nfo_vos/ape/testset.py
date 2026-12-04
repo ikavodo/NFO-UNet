@@ -20,6 +20,7 @@ from pycocotools import mask as M
 from scipy.ndimage import median_filter
 
 from benchmark.nfo_vos.ape import PANAF, SBR_ROOT, OUT
+from benchmark.nfo_vos.ape.data import background_rgb, luma3, to_rgb
 from benchmark.nfo_vos.ape.plant import frames
 
 N_WIN, WIN, STEP, MAX_S0, MIN_PRESENT, MOVE = 121, 40, 4, 80, 36, 0.5
@@ -82,24 +83,10 @@ def windows(cache=True):
     return W
 
 
-def background_rgb(video):
-    """Whole-video colour median (RGB), cached as results/ape/bg_rgb/<video>.png."""
-    p = OUT / 'bg_rgb' / f'{video}.png'
-    if not p.exists():
-        cap, fr = cv2.VideoCapture(str(SBR_ROOT / 'videos' / f'{video}.mp4')), []
-        while True:
-            ok, f = cap.read()
-            if not ok:
-                break
-            fr.append(f)
-        p.parent.mkdir(parents=True, exist_ok=True); cv2.imwrite(str(p), np.median(np.stack(fr), 0).astype(np.uint8))
-    return cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB)
-
-
 def load_window(video):
     r = windows().set_index('video').loc[video]
     f0, n = int(r.f0), int(r.n); t = _tracks(video)[str(r.ape_id)]
-    X = frames(SBR_ROOT / 'videos' / f'{video}.mp4', f0 - 1, n=n, gray=False)[..., ::-1].copy()
+    X, ir = to_rgb(frames(SBR_ROOT / 'videos' / f'{video}.mp4', f0 - 1, n=n, gray=False))   # IR -> luminance x 3, as training
     S = np.zeros(X.shape[:3], bool); boxes = np.full((n, 4), np.nan)
     for k in range(n):
         if f0 + k in t:
@@ -107,8 +94,9 @@ def load_window(video):
     ys, xs = np.nonzero(S[0])
     dt = cv2.distanceTransform(S[0].astype(np.uint8), cv2.DIST_L2, 5)
     y, x = np.unravel_index(int(np.argmax(dt)), dt.shape)
-    return dict(X=X, bg=background_rgb(video), S=S, boxes=boxes, box0=(xs.min(), ys.min(), xs.max(), ys.max()),
-                pt0=(int(x), int(y)), ape_id=str(r.ape_id), f0=f0)
+    bg = background_rgb(video)
+    return dict(X=X, bg=luma3(bg) if ir else bg, S=S, boxes=boxes, box0=(xs.min(), ys.min(), xs.max(), ys.max()),
+                pt0=(int(x), int(y)), ape_id=str(r.ape_id), f0=f0, ir=ir)
 
 
 if __name__ == '__main__':

@@ -152,14 +152,16 @@ def search(r, T, P, rng):
 
 
 def plant(X, R, F, A, crop):
-    """X (N,H,W) gray target frames; R (x1,y1,x2,y2); F (N,Hs,Ws) gray source frames; A (N,Hs,Ws) uint8 alpha of the same
-    window; crop (sx1,sy1,sx2,sy2) in source pixels. Returns planted X' and the per-frame alpha over the target (N,H,W)."""
+    """X (N,H,W) gray or (N,H,W,3) colour target frames; R (x1,y1,x2,y2); F source frames in the same format (N,Hs,Ws[,3]);
+    A (N,Hs,Ws) uint8 alpha of the same window; crop (sx1,sy1,sx2,sy2) in source pixels. Returns planted X' and the
+    per-frame alpha over the target (N,H,W)."""
     x1, y1, x2, y2 = [int(round(v)) for v in R]; a, b, c_, d = [int(round(v)) for v in crop]
-    Xp = X.astype(np.float32).copy(); Af = np.zeros(X.shape, np.float32)
+    Xp = X.astype(np.float32).copy(); Af = np.zeros(X.shape[:3], np.float32)
     for t in range(len(X)):
         f = cv2.resize(F[t, b:d, a:c_], (x2 - x1, y2 - y1), interpolation=cv2.INTER_AREA).astype(np.float32)
         al = cv2.resize(A[t, b:d, a:c_], (x2 - x1, y2 - y1), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255
-        Xp[t, y1:y2, x1:x2] = al * f + (1 - al) * Xp[t, y1:y2, x1:x2]; Af[t, y1:y2, x1:x2] = al
+        a3 = al[..., None] if Xp.ndim == 4 else al
+        Xp[t, y1:y2, x1:x2] = a3 * f + (1 - a3) * Xp[t, y1:y2, x1:x2]; Af[t, y1:y2, x1:x2] = al
     return Xp.round().astype(np.uint8), Af
 
 
