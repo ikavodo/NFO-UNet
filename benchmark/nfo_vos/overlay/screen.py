@@ -160,5 +160,30 @@ def main(alphas=(0.0, 0.25, 0.5)):
                                            err_post=('err_post', 'median'), err_ctrl=('err_ctrl', 'median')).round(3))
 
 
+def main_blob():
+    """Multi-target Kalman + Hungarian tracker (overlay/blob_track.py) on the cached change maps of main(); CPU only."""
+    from benchmark.nfo_vos.overlay.blob_track import blob_track
+    from benchmark.nfo_vos.overlay.compose import boxes
+    C = cases(); rows, ctrl = [], {}
+    for a in {c['a']['id']: c['a'] for c in C}.values():
+        ba = boxes(a); m = up(np.load(f"{OUT}/maps/alone_{a['id']}.npz")['m']).numpy()
+        ctrl[a['id']] = float(np.nanmedian(np.linalg.norm(blob_track(m, ba[0]) - (ba[:, :2] + ba[:, 2:]) / 2, axis=1))
+                              / np.nanmedian(ba[:, 3] - ba[:, 1]))
+    print('control (A alone):', {k: round(v, 3) for k, v in ctrl.items()}, flush=True)
+    for i, c in enumerate(C):
+        o = composite(c); name = f"{c['kind']}_{c['a']['id']}_{c['b']['id']}"
+        trk = blob_track(up(np.load(f'{OUT}/maps/{name}.npz')['m']).numpy(), o['box_a'][0])
+        np.savez(f'{OUT}/tracks/{name}_blob.npz', trk=trk, box_a=o['box_a'], box_b=o['box_b'])
+        rows.append(dict(id=c['a']['id'], b=c['b']['id'], kind=c['kind'], switched=switched(trk, o['box_a'], o['box_b']),
+                         **post_meeting(trk, o['box_a'], o['box_b'])))
+        if rows[-1]['onB'] > 0.5:
+            switch_montage(c, o, trk, f"{IMG}/switch_blob_{name}.jpg")
+        print(i, rows[-1], flush=True)
+    D = pd.DataFrame(rows); D['err_ctrl'] = D.id.map(ctrl); D.to_csv(f'{OUT}/screen_blob.csv', index=False)
+    E = D[D.id != 'seq1_s1_t317']
+    print(E.groupby('kind').agg(n=('id', 'size'), on_B=('onB', lambda x: (x > 0.5).mean()), err_pre=('err_pre', 'median'),
+                                err_post=('err_post', 'median'), err_ctrl=('err_ctrl', 'median')).round(3))
+
+
 if __name__ == '__main__':
-    main()
+    main_blob() if sys.argv[1:] == ['blob'] else main()

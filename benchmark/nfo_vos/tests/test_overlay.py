@@ -88,3 +88,14 @@ def test_kernel_track_alpha0_unchanged_and_prior_holds():
     assert abs(end(maps(1.0), 0.0) - A_end) > 20
     assert abs(end(maps(1.0), 0.25) - A_end) < 10
     assert abs(end(maps(0.5), 0.25) - A_end) > 20 and abs(end(maps(0.5), 0.5) - A_end) < 10
+
+
+def test_blob_track_keeps_identity_through_crossing():
+    """Same synthetic crossing as the alpha test, distractor twice as strong: the kernel argmax switches (alpha 0 and 0.25),
+    the multi-target tracker keeps A."""
+    from benchmark.nfo_vos.overlay.blob_track import blob_track
+    T, H, W = 30, 120, 300; M = np.random.default_rng(0).normal(0, 0.01, (T, H, W)).astype(np.float32)
+    for t in range(T):
+        M[t, 40:80, 50 + 4 * t:70 + 4 * t] += 0.5; M[t, 40:80, 230 - 4 * t:250 - 4 * t] += 1.0
+    c = blob_track(M, (50, 40, 70, 80))
+    assert abs(c[-1, 0] - (60 + 4 * (T - 1))) < 10

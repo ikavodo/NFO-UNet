@@ -1008,3 +1008,11 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     metric (arms not independent; hand metrics on 18 crossings). Controls (stride 2, 1085 stacks): nomask (plain aligned
     mean = synthetic aperture) 0.479, gtbox 0.435, every segmentation arm 0.62–0.73. Not GT-free: stacks are aligned by the GT
     box motion and a hit needs IoU ≥ 0.5 with the GT box.
+
+37. **Multi-target Kalman + Hungarian tracking on the feature change map (2026-12-04, laptop, CPU on the cached maps of
+    item 35; `overlay/blob_track.py`, `screen.py blob`).** Detections = person-sized peaks (box filter of the t0 box size,
+    NMS over one box, robust z > 3, ≤ 5) of the SAM2 stride-16 change map; constant-velocity Kalman per track (_Track ported
+    from nfo-streamer @d47609a, P 50 / Q 2 / R 9 px²), Hungarian on distance to the prediction, gate one box width; target =
+    track from the t0 box, never dropped. Pre-registered bar: distractor share < 50% for opposite and standing, single-person
+    error ≤ 0.12. **Result** (seq1, excl. s1_t317): ends on B in 61% opposite (kernel 75%), 71% standing (86%), 29% same
+    (24%); single-person error 0.099 (kernel 0.091), and it tracks s1_t317 alone (0.093 vs kernel 3.45). **Bar not met.**
