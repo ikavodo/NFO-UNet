@@ -5,6 +5,7 @@
 #        foliage must be found if the pipeline works (person found nothing on the smoke clip, 2026-12-03)
 #   sbatch benchmark/nfo_vos/baselines/run_sam3_video.sbatch                        # -> results/benchmark/fullpass/masks/sam3-c2/
 # Then score with the existing fullpass run (same env as its other arms):
+#   SAM3_MODE=box sbatch --export=ALL benchmark/nfo_vos/baselines/run_sam3_video.sbatch      # -> masks/sam3box-c2/ (equal information: B0 box + point)
 #   ARM=sam3-c2 sbatch --export=ALL benchmark/nfo_vos/eval/fullpass_add_arm.sbatch
 #SBATCH --job-name=nfo_sam3
 #SBATCH --array=0-31

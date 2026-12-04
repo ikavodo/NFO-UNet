@@ -2,7 +2,8 @@
 the NFO side, 'person' text prompt). Same protocol as baselines/run_sam2_video.py (B0/T1): native 800x600
 frames staged as <i>.jpg, prompt on frame 0 only, strictly forward propagation, masks/<arm><NFO_TAG>/<trial>.npz with
 the same keys (masks, frames, sec_per_frame, peak_mem_gb).
-One arm, sam3: text prompt 'person' on frame 0 and nothing else (user, 2026-12-03: the concept prompt is what SAM 3 is
+Arm sam3box (SAM3_MODE=box, 2026-12-04, user: equal information): B0's t0 GT box + point p* to SAM 3's tracker.
+Arm sam3: text prompt 'person' on frame 0 and nothing else (user, 2026-12-03: the concept prompt is what SAM 3 is
 for, so it gets no box or point). Detector + tracker, new tracks allowed; the mask per frame is the union of all tracked
 objects (NFO clips hold one person). Unlike B0/T1/Layer-SAM it sees no t0 GT box: a deployment-realistic arm, not an
 equal-information one.
@@ -25,6 +26,15 @@ RUN = os.environ.get('NFO_RUN', 'fullpass')
 TRIALS = f'results/benchmark/{RUN}/trials.json'
 CACHE = f'results/benchmark/{RUN}/masks'
 TEXT = os.environ.get('SAM3_TEXT', 'person')   # override only for the pipeline's positive control (e.g. 'tree' on the same clip)
+MODE = os.environ.get('SAM3_MODE', 'text')     # text: concept prompt only (arm sam3); box: B0's t0 GT box + point p* (arm sam3box)
+
+
+def box_point_prompt(trial, H=600, W=800):
+    """B0's prompt for SAM 3's tracker (points mode: no text, no detector, obj_id 1). The box enters as its two corners
+    with labels 2 / 3, SAM 2's own box encoding (sam2 add_new_points_or_box), then p* with label 1; relative coordinates."""
+    x0, y0, x1, y1 = trial['box_native']; px, py = trial['point_native']
+    pts = [[x0 / W, y0 / H], [x1 / W, y1 / H], [px / W, py / H]]
+    return dict(points=pts, point_labels=[2, 3, 1], obj_id=1)
 
 
 def union_mask(outputs, H, W):
@@ -42,7 +52,8 @@ def run_trial(pred, trial, max_frames=None):
         H, W = 600, 800
         torch.cuda.reset_peak_memory_stats()
         sid = pred.handle_request(dict(type='start_session', resource_path=stage))['session_id']
-        pred.handle_request(dict(type='add_prompt', session_id=sid, frame_index=0, text=TEXT))
+        prompt = dict(text=TEXT) if MODE == 'text' else box_point_prompt(trial)
+        pred.handle_request(dict(type='add_prompt', session_id=sid, frame_index=0, **prompt))
         masks, nobj = np.zeros((len(frames), H, W), bool), np.zeros(len(frames), int)
         torch.cuda.synchronize(); t0 = time.perf_counter()
         for r in pred.handle_stream_request(dict(type='propagate_in_video', session_id=sid,
@@ -66,7 +77,7 @@ def main():
     a = p.parse_args()
     from sam3.model_builder import build_sam3_video_predictor
     pred = build_sam3_video_predictor(checkpoint_path=os.environ.get('SAM3_CKPT') or None)
-    name = 'sam3' + os.environ.get('NFO_TAG', '-c2')
+    name = ('sam3' if MODE == 'text' else 'sam3box') + os.environ.get('NFO_TAG', '-c2')
     out_dir = os.path.join(CACHE, name); os.makedirs(out_dir, exist_ok=True)
     ok = [t for t in json.load(open(TRIALS)) if t['admissible']]
     for t in (ok[a.trial_index:a.trial_index + 1] if a.trial_index is not None else ok[:a.limit]):
