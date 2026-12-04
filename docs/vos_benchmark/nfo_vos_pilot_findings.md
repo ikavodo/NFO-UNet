@@ -991,3 +991,13 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     +0.070 / +0.064 (all CI > 0), hand J +0.022 / +0.023 / +0.016 (seed 2 n.s.), **recog conf −0.039 / −0.032 / −0.030 (all
     CI < 0)**. SAM 3 with the same prompt is the strongest baseline; Layer-SAM keeps localisation and visible-part J, loses
     recognition. seq1: sam3box 0.561 / 0.604 / 0.659.
+
+35. **SAMURAI-style motion prior in the kernel tracker (2026-12-04, laptop, `kernel_track(alpha)`, `overlay/screen.py`,
+    median5 paste, cached stride-16 change maps → α the only variable).** score = (1−α)·s/max s + α·IoU(candidate, box at the
+    Theil–Sen prediction); prior from the 3rd centre on. Synthetic crossing (test_overlay): equal strength → α 0.25 holds,
+    distractor 2× stronger → needs 0.5. **Real seq1 overlays** (excl. s1_t317), cases ending on B after the meeting:
+    α 0 / 0.25 / 0.5: opposite 75% / 64% / 54%, standing 86% / 86% / 57%, same 24% / 14% / 10%. Single crossing alone
+    (control, median centre error, box heights): 0.09 / 0.10 / **0.87** (α 0.5 breaks normal tracking; s1_t317 alone:
+    3.45 / 0.12 / 2.71). Verdict: SAMURAI's 0.25 helps a little and costs nothing on single crossings, but does not hold
+    identity through a passing or standing person; a stronger prior breaks tracking. A motion prior on one track is not
+    enough when the prediction is fitted to the tracker's own (contaminated) outputs.
