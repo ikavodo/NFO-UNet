@@ -1039,3 +1039,14 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     opposite crossings A ends up where B was; in standing cases B never moves, so position and identity agree. Not
     separated by this test. Stopped as pre-registered: SAM2-feature appearance anchors (DAM4SAM-style) do not resolve
     opposite crossings on NFO.
+39. **Which occluded PanAf test videos match an overlay scenario? (2026-12-04, GT boxes only; `overlay/panaf_scenarios.py`
+    -> `results/benchmark/overlay/panaf_scenarios.csv`.)** The 74 occluded videos of the ape design's test windows
+    (`results/ape/test_windows.csv`: target ape, f0..f0+120, `moving`, `b_contam`). Encounter = a run of frames with centre
+    distance < mean box width to another ape id; kind from displacements over the run ± 10 frames. **Result:** 60/74
+    have no other ape in the window (49/74 none in the whole video, PanAf500 boxes agree), 13 have one that is never near,
+    1 has a standing ape that the target approaches without passing; **0 crossings** (no opposite/same encounter, 0 x-order
+    flips). The method's assumptions fail more often than distractors occur: 28/74 not moving, 31/74 without a clean
+    whole-video-median empty scene. **Moving with a clean empty scene: 37** (30 alone, 6 other ape never near, 1 standing).
+    In those 37, the 9-frame-median box height changes > 1.5× in 19 (median max/min 1.53; mixes posture with depth), so
+    a fixed-size kernel box, not identity, is the likely tracker risk on PanAf. Overlay distractors are an NFO stress test,
+    not the PanAf blocker.
