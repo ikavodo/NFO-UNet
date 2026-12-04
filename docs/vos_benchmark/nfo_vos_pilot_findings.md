@@ -1001,3 +1001,10 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     3.45 / 0.12 / 2.71). Verdict: SAMURAI's 0.25 helps a little and costs nothing on single crossings, but does not hold
     identity through a passing or standing person; a stronger prior breaks tracking. A motion prior on one track is not
     enough when the prediction is fitted to the tracker's own (contaminated) outputs.
+
+36. **What does recognition conf track? (2026-12-04, laptop, existing numbers only.)** Across 15 mask arms on seq2–4 (B0, T1,
+    b0trk, trk, adapter seeds, their -noC, retrained nc, SAM3 text and box; jobs 2067468 / 2067575), Spearman of recognition
+    conf with hand J +0.35 (p 0.20), hand P +0.15, hand R −0.02, box AUC +0.19: it ranks methods differently from every other
+    metric (arms not independent; hand metrics on 18 crossings). Controls (stride 2, 1085 stacks): nomask (plain aligned
+    mean = synthetic aperture) 0.479, gtbox 0.435, every segmentation arm 0.62–0.73. Not GT-free: stacks are aligned by the GT
+    box motion and a hit needs IoU ≥ 0.5 with the GT box.
