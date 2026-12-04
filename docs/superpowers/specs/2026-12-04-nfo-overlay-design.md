@@ -31,7 +31,7 @@ s(t) = s₀ + r·t (rounded; r = 0 holds frame s₀). Where s(t) lies outside B'
 `integral_image.py`). The box restriction stops the adaptive gate from pasting noise far from B. The term E_A − E_B
 transfers B's change onto A's lighting.
 s₀: moving B: the B and A box centres coincide at A's middle frame. Standing B: the B frame whose centre is closest to A's
-centre at A's middle frame. Seq1 only: 16 opposite, 24 same-direction (ordered), 8 standing (one per A) cases.
+centre at A's middle frame. Seq1 only: 32 opposite and 24 same-direction ordered pairs, 8 standing (one per A; B = the first crossing of the other direction).
 Output per case: frames X, A's GT boxes (target), B's boxes at s(t) (distractor), a montage in `images/benchmark/overlay/`.
 
 ## The test (`benchmark/nfo_vos/overlay/screen.py`, laptop, seq1 only)
