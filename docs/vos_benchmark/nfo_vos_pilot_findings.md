@@ -935,3 +935,24 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
 - Masks: `results/benchmark/rr/masks/<method>/<window>.npz`. Scores: `results/benchmark/rr/downstream/*.csv`.
 - B0/T1 masks were rerun on the cluster as `b0-c2` / `t1-c2`. Cluster nodes node2 and node22 lack CUDA kernels for the
   env and are excluded.
+
+31. **Retrained no-integral control (2026-12-03/04, cluster, `adapter/noc_retrain.sh`, commit ae3e793).** Question: is the
+    gain of the adapter the integral image C, or adapter training on its own? `NOC_TRAIN=1` trains the pf recipe (1000-step
+    cosine, step 200, seeds 0/1/2) with C := B features and a := 0 on every target, i.e. exactly the inference `-noC` input;
+    arms `adapter-nc<k>-noC` on the 32 fullpass clips. **Box AUC, seq2–4 (24 crossings), paired 5000× crossing bootstrap:**
+    adapter − retrained-noC +0.017 [0.012, 0.022] / +0.030 [0.024, 0.037] / +0.028 [0.020, 0.037] (seeds 0/1/2);
+    retrained-noC − trk +0.020 [0.009, 0.031] / +0.013 [0.003, 0.026] / +0.010 [−0.003, 0.024]. Means: trk 0.680, nc
+    0.700 / 0.694 / 0.690, adapter 0.717 / 0.724 / 0.718. The inference-removal deltas (+0.018 / +0.032 / +0.037) are close
+    to the retrained ones, so `-noC` was not mostly a calibration artefact. Decomposition over seeds: trk → nc ≈ +0.015
+    (adapter training alone), nc → adapter ≈ +0.025 (the integral image). seq1 (8, selection set, not held out):
+    −0.006 / +0.027 / +0.022. Source: `box_gt_before_g.bak.csv` (the g-screen score job overwrote `box_gt.csv` afterwards).
+    Recognition: not merged. The add-arm job (2066038) scored the nc arms with the 12-01 default stride 5 (595 stacks) while
+    the frozen fp table is stride 2 (1458 stacks); the merge assert stopped it. Raw nc conf seq2–4 0.690 / 0.680 / 0.670
+    (stride 5, not comparable to the table). Fix: `fullpass_add_arm.sbatch` pins NFO_RECOG_STRIDE=2.
+
+32. **g screen and SAM3 positive control (2026-12-03, cluster).** (a) g = training-only amodal head on the frozen pf adapter
+    (plan Task 1, `g_screen.sh`, jobs …/2065975), seq1 8 crossings, box AUC: g 0.570, pf 0.545, trkbox 0.501; g − trkbox
+    +0.069 [−0.017, 0.162], g − pf +0.025 [−0.033, 0.113] (5000× crossing bootstrap). **Pre-registered bar (CI > 0) not
+    met**; n = 8 is too small to resolve it. g-noC 0.186: removing C from a reader trained with it, an artefact, not
+    information. Parked (scope). (b) SAM3 text prompt 'tree' on seq1_s0_t11, 10 frames: 1 object, 0 empty frames, area
+    ≈ 23k px, 197 ms/frame, 5.5 GB (A40) → the pipeline works; the 'person' smoke's 0 objects is a SAM3 miss on that clip.

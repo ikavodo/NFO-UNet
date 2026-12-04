@@ -27,7 +27,7 @@ for A in $ARMS; do                # box and the merged table need all 32 clips o
 done
 hostname; nvidia-smi --query-gpu=name --format=csv,noheader; date
 "$PYTHON" -m benchmark.nfo_vos.eval.box_metrics score $ARMS
-NFO_RECOG_TAG=_fp_add "$PYTHON" -m benchmark.nfo_vos.eval.recognition 5 uniform $ARM
+NFO_RECOG_STRIDE=2 NFO_RECOG_TAG=_fp_add "$PYTHON" -m benchmark.nfo_vos.eval.recognition 5 uniform $ARM   # stride 2 = the frozen fp table (scored 2026-10-25, before the 12-01 non-overlapping default)
 "$PYTHON" - $ARM <<'EOF'
 import csv, shutil, sys
 arms, d = sys.argv[1:], 'results/benchmark/fullpass/downstream'
