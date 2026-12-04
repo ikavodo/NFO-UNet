@@ -1020,3 +1020,8 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     A's GT centre in a median 74% (opposite) / 65% (standing) of frames for the switched cases (79% / 73% for the kept ones),
     and on B in 95–100%. So the target stays detectable: the failure is association (the target track takes B's peak), not
     the change map.
+    **+ merge rule** (tracks whose predictions are within one box width coast, nearby detections consumed; same bar):
+    ends on B in 57% opposite (61% without), **29% standing** (71%), 24% same (29%); single-person error 0.099 (unchanged,
+    so no self-duplicate coasting). Standing passes, opposite does not (median post-meeting error 1.1 box heights). Stopped
+    here as agreed: the overlay results go into the paper as a limitation; the multi-target tracker is the post-Dec
+    starting point for the step to apes.
