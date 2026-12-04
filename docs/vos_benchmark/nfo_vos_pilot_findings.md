@@ -967,3 +967,20 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     +0.077 / +0.078 / +0.070 (all CI > 0), recog conf ≈ 0 (−0.003 / +0.005 / +0.007, CI ∋ 0). SAM3 − SAMURAI box AUC −0.064
     [−0.143, 0.005]. Runtime ≈ 180 ms/frame (A40), 5.5 GB. Failure mode: whole frames with no object, e.g. seq3_s4 37/46,
     seq3_s6 36/44, seq1_s4 46/155 frames empty. Deployment-realistic arm (no t0 GT box), not equal-information.
+
+34. **Overlaid NFO crossings: compositor, paste test, kernel tracker under one distractor (2026-12-04, laptop, branch
+    exp/overlay; design `docs/superpowers/specs/2026-12-04-nfo-overlay-design.md`).** Distractor = a real seq1 crossing B
+    composited onto target A (`overlay/compose.py`): opposite direction (32 ordered pairs), same direction (24), standing
+    (8, one frame of B held); they meet at A's middle frame. **Paste test** (`overlay/paste_test.py`, GT-free weights inside
+    B's box; references 20 seq1 hand labels / 156 pseudo-mask frames): coverage / ghost / leak (× person area): soft gate
+    0.63 / 0.21 / 0.46 (pseudo 0.57 / 0.24 / 0.70); gate + 5×5 median 0.64 / 0.29 / 0.17 (0.56 / 0.34 / 0.34); Gaussian σ 2
+    0.16 / 0.83 / 0.16; 5×5 closing 0.85 / 0.15 / 1.43 → default paste = median5. **Tracker screen** (`overlay/screen.py`,
+    current kernel-f16 tracker with Theil–Sen prediction, t0 GT box of A, silhouette paste; tracks cached in
+    `results/benchmark/overlay/tracks/`), excluding A = s1_t317 (tracker lost even alone, 3.45 box heights): after the
+    meeting, on frames where the boxes are apart, the tracker sits on B in **79% of opposite, 86% of standing, 33% of
+    same-direction cases**; centre error before / after the meeting (median, box heights) 0.06 / 1.02 opposite, 0.10 / 0.53
+    standing, 0.09 / 0.17 same. Control (A alone) 0.09. So the current tracker takes the distractor whenever B passes or
+    stands in its path: the max-mean-change kernel has no identity, and the prediction does not hold it. Instrument notes:
+    the first switch metric counted overlap frames (offsets, not switches); the stack-consistency velocity estimate (b)
+    failed on single crossings (v̂ = 0 on most frames, median error 4.5 px/frame; static gated pixels align at v = 0) and
+    is off.

@@ -3,7 +3,11 @@ same sequence, played at rate r, composited onto a target crossing A.
 
     X_t = A_t + Π_t · (b_{s(t)} − E_B + E_A − A_t),   s(t) = s0 + round(r·t)        (B in front of A)
 
-Π_t = G_B · 1[B's GT box dilated 10%], G_B = σ(z − max(3, q90 z)) with z the robust z-score of |b_s − E_B| (the gate of
+Π_t: paste='median5' (default, GT-free; overlay/paste_test.py, findings 34): 5×5 median of G_B, inside B's box dilated 10%.
+paste='silhouette' (needs segmentation GT):
+M_B ∪ (G_B > 0.5 ∩ box), M_B = B's SAM2 pseudo-mask (trials.gt_mask_native, all crossings of seq1-4), 3×3 Gaussian
+feather: B's body occludes A solidly. paste='soft': G_B · 1[B's GT box dilated 10%] (partial alpha → ghosting where B's
+clothing resembles the background). G_B = σ(z − max(3, q90 z)), z = robust z-score of |b_s − E_B| (the gate of
 adapter/integral_image.py). E_A, E_B = warm-up medians (as tracker.kernel16_track). E_A − E_B moves B's change onto A's
 lighting. Only B's changed pixels are pasted, so B's fragments arrive already behind the real foliage.
 Kinds: opposite (B in the other direction, r = 1), same (same direction, the crossings' own paces, r = 1), standing (r = 0:
@@ -82,7 +86,18 @@ def box_mask(box, shape, margin=DILATE):
     return M
 
 
-def composite(case, A=None, Bf=None):
+def paste_weight(b, s, Bs, Eb, box, shape, paste='median5'):
+    G, Mb = gate(Bs, Eb), box_mask(box, shape)
+    if paste == 'soft':
+        return G * Mb
+    if paste == 'median5':          # GT-free default candidate (overlay/paste_test.py, findings 34)
+        return cv2.medianBlur((G * 255).astype(np.uint8), 5) / 255. * Mb
+    M = TR.gt_mask_native(b['frames'][s], b['seq'])
+    H = np.maximum(M.astype(np.float32) if M is not None else 0, ((G > 0.5) * Mb).astype(np.float32))
+    return cv2.GaussianBlur(H, (3, 3), 0)
+
+
+def composite(case, A=None, Bf=None, paste='median5'):
     """A, Bf: optional preloaded frame stacks of a and b (tests). Returns X [T,H,W] float32, box_a, box_b [T,4] (NaN where B
     is absent), s [T] (−1 where absent)."""
     a, b = case['a'], case['b']
@@ -94,7 +109,7 @@ def composite(case, A=None, Bf=None):
         s = case['s0'] + int(round(case['r'] * t))
         if not 0 <= s < len(Bf) or np.isnan(bb[s, 0]):
             continue
-        P = gate(Bf[s], Eb) * box_mask(bb[s], A.shape[1:])
+        P = paste_weight(b, s, Bf[s], Eb, bb[s], A.shape[1:], paste)
         X[t] = np.clip(A[t] + P * (Bf[s] - Eb + Ea - A[t]), 0, 255)
         box_b[t], S[t] = bb[s], s
     return dict(X=X, box_a=ba, box_b=box_b, s=S)

@@ -39,3 +39,34 @@ def test_standing_box_constant(C):
     o = composite(next(c for c in C if c['kind'] == 'standing'))
     B = o['box_b'][~np.isnan(o['box_b'][:, 0])]
     assert len(B) == len(o['X']) and (B == B[0]).all()
+
+
+def _blocks(vs, T=12, H=80, W=200, seed=0):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(100, 3, (T, H, W)).astype(np.float32); G = np.zeros_like(X); boxes = []
+    for i, (v, x) in enumerate(vs):
+        tex = rng.uniform(150, 250, (40, 20)).astype(np.float32)
+        for t in range(T):
+            xx = x + v * t; X[t, 20 + 0:60, xx:xx + 20] = tex; G[t, 20:60, xx:xx + 20] = 1
+        boxes.append([x + v * (T - 1), 20, x + v * (T - 1) + 20, 60])
+    return X, G, boxes
+
+
+def test_vel_hat_recovers_shift():
+    from benchmark.nfo_vos.overlay.screen import vel_hat
+    X, G, (b,) = _blocks([(7, 10)])
+    assert vel_hat(X, G, b, 11) == 7
+
+
+def test_vel_hat_two_blocks():
+    from benchmark.nfo_vos.overlay.screen import vel_hat
+    X, G, (ba, bb) = _blocks([(7, 5), (-7, 175)], T=10)
+    assert vel_hat(X, G, ba, 9) == 7 and vel_hat(X, G, bb, 9) == -7
+
+
+def test_switched():
+    from benchmark.nfo_vos.overlay.screen import switched
+    T = 12; ba = np.tile([0., 0, 20, 40], (T, 1)); bb = np.tile([100., 0, 120, 40], (T, 1))
+    ca, cb = np.array([10., 20]), np.array([110., 20])
+    assert switched(np.array([ca] * 6 + [cb] * 6), ba, bb)
+    assert not switched(np.array([ca] * 8 + [cb] * 4), ba, bb)
