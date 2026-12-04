@@ -1025,3 +1025,17 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     so no self-duplicate coasting). Standing passes, opposite does not (median post-meeting error 1.1 box heights). Stopped
     here as agreed: the overlay results go into the paper as a limitation; the multi-target tracker is the post-Dec
     starting point for the step to apes.
+38. **Appearance oracle: can SAM2 features tell the target from the distractor after they meet? (2026-12-04, laptop;
+    `overlay/appearance_oracle.py`; DAM4SAM transfer, Videnovic et al. arXiv 2411.17576.)** GT boxes, no tracker.
+    Prototypes p_A, p_B = mean of the L2-normalised SAM2.1 b+ stride-16 features over the change-gated cells (robust z > 3)
+    of each box, in the last frame before the meeting where the boxes are apart. After the meeting (boxes apart again), a
+    frame is correct if c(f_A) > c(f_B), c(f) = cos(f, p_A) − cos(f, p_B). Pre-registered bar: median ≥ 80% correct passes,
+    < 65% stop. seq1, excl. s1_t317, 23 opposite / 7 standing cases.
+    **Raw F:** opposite median 0.222 (13% of cases > 0.5), standing 0.500. **Residual F − F_E** (`RESID=1`, empty-scene
+    features subtracted): opposite **0.222** (4% of cases > 0.5), standing **0.944** (7/7 > 0.5). **Opposite fails, and it
+    fails below chance:** after the crossing, A matches B's prototype in ~78% of frames. Standing passing rules out a label
+    swap (same code path). This is consistent with SAM2 features (raw and background-subtracted) encoding *where* in the
+    scene the person is (the local foliage/occluder pattern, plus Hiera's absolute position embedding) more than *who*: in
+    opposite crossings A ends up where B was; in standing cases B never moves, so position and identity agree. Not
+    separated by this test. Stopped as pre-registered: SAM2-feature appearance anchors (DAM4SAM-style) do not resolve
+    opposite crossings on NFO.
