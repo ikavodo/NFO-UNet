@@ -1050,3 +1050,15 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     In those 37, the 9-frame-median box height changes > 1.5× in 19 (median max/min 1.53; mixes posture with depth), so
     a fixed-size kernel box, not identity, is the likely tracker risk on PanAf. Overlay distractors are an NFO stress test,
     not the PanAf blocker.
+40. **Kernel tracker on real occluded PanAf apes with a convincing empty scene (2026-12-04, laptop;
+    `overlay/panaf_track.py` -> `results/benchmark/overlay/panaf_track.csv`, `images/benchmark/overlay/panaf_track.jpg`).**
+    The 46 occluded moving test windows; 40 have >= 5 ape-free frames (no GT box of any ape; median 165 per video, mostly
+    after the window). B = median of <= 30 of them (GT used to pick the frames: the "background frame available"
+    assumption, not causal). Tracker unchanged (kernel-f16, α 0) on RGB SAM2.1 b+ features, t0 = GT box at f0.
+    Pre-registered: tracked if centre error <= 0.5 GT box heights in >= 80% of frames. **34/40 tracked**; median
+    per-video error 0.139 box heights (do-nothing control, t0 centre held: 0.805), median share of frames within 0.5:
+    0.99 (hold: 0.30). All 9 IR videos tracked. Of the 6 misses, 3 are near the bar (0.72–0.76 of frames) and 3 are lost
+    (FXlNvFteE8 1.72, ql5iMaTHtg 0.91, dgDP0tS7H9 0.53); all six are single-ape videos with a clean B. Box-height change
+    does not separate them (median max/min 1.59 missed vs 1.59 tracked), nor does bg_resid (4 grey levels both).
+    Consistent with H12's ape failures (planted clips, 5/6 lost) coming from the empty scene rather than the tracker;
+    not tested on those clips.
