@@ -1016,3 +1016,7 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     track from the t0 box, never dropped. Pre-registered bar: distractor share < 50% for opposite and standing, single-person
     error ≤ 0.12. **Result** (seq1, excl. s1_t317): ends on B in 61% opposite (kernel 75%), 71% standing (86%), 29% same
     (24%); single-person error 0.099 (kernel 0.091), and it tracks s1_t317 alone (0.093 vs kernel 3.45). **Bar not met.**
+    **Detection or association?** After the meeting, on frames where the boxes are apart, a peak lies within ½ box width of
+    A's GT centre in a median 74% (opposite) / 65% (standing) of frames for the switched cases (79% / 73% for the kept ones),
+    and on B in 95–100%. So the target stays detectable: the failure is association (the target track takes B's peak), not
+    the change map.
