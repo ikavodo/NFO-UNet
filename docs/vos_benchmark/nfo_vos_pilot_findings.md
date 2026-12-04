@@ -1062,3 +1062,11 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     does not separate them (median max/min 1.59 missed vs 1.59 tracked), nor does bg_resid (4 grey levels both).
     Consistent with H12's ape failures (planted clips, 5/6 lost) coming from the empty scene rather than the tracker;
     not tested on those clips.
+41. **Blob tracker (item 37, Kalman + Hungarian + merge rule) on the same 40 PanAf videos (2026-12-04; `TRACKER=blob
+    overlay/panaf_track.py` on the cached maps of item 40, only the tracker changes).** Same bar: **21/40 tracked** (kernel
+    34/40); median error 0.167 (kernel 0.139). It recovers 1 kernel miss (dgDP0tS7H9: 0.98 of frames vs 0.44), nearly a
+    second (ql5iMaTHtg 0.78 vs 0.31), and loses 14 videos the kernel tracks (e.g. vnhqYFqTTT 3.85, KRGDELycaj 1.85). The
+    PanAf test windows are single-ape (item 39), so the distractor machinery has nothing to separate and only its
+    failure modes act. Not diagnosed; hypothesis: its Kalman noise (P 50, Q 2, R 9 px², tuned on NFO walkers) and the
+    one-box-width gate do not fit apes' irregular motion, and spurious peaks near the target trigger the merge rule's
+    coasting. Kernel stays the tracker for PanAf.

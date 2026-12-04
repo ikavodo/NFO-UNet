@@ -24,6 +24,7 @@ from benchmark.nfo_vos.overlay.panaf_scenarios import SBR_ROOT
 
 OUT, IMG = 'results/benchmark/overlay', 'images/benchmark/overlay'
 NB, MIN_FREE, BATCH = 30, 5, 8
+TRACKER = os.environ.get('TRACKER', 'kernel')   # 'blob' = overlay/blob_track (Kalman + Hungarian + merge rule) on the same maps
 
 
 def read(video, idx):
@@ -69,7 +70,11 @@ def run(r, pred):
     M = torch.nn.functional.interpolate(m16[:, None], size=(H, W), mode='bilinear', align_corners=False)[:, 0]
     tgt = lambda k: next((np.array(d['bbox'], float) for d in A.get(k, []) if str(d['ape_id']) == str(r.ape_id)), None)
     b0 = tgt(ks[0]); c0 = (b0[:2] + b0[2:]) / 2
-    C = kernel_track(M, c0, b0[2] - b0[0], b0[3] - b0[1])
+    if TRACKER == 'blob':
+        from benchmark.nfo_vos.overlay.blob_track import blob_track
+        C = blob_track(M.cpu().numpy(), b0)
+    else:
+        C = kernel_track(M, c0, b0[2] - b0[0], b0[3] - b0[1])
     err, err0, resid = [], [], []
     for t, k in enumerate(ks):
         b = tgt(k)
@@ -105,14 +110,14 @@ def main():
             rows.append(o[0]); tiles.append(cv2.putText(o[1], f"{r.video} {o[0]['err_med']:.2f}", (3, 14),
                                                         cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 0), 1))
             print(i, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in o[0].items()}, flush=True)
-    D = pd.DataFrame(rows); D.to_csv(f'{OUT}/panaf_track.csv', index=False)
+    D = pd.DataFrame(rows); D.to_csv(f"{OUT}/panaf_track{'' if TRACKER == 'kernel' else '_' + TRACKER}.csv", index=False)
     print(f"tracked {D.tracked.sum()}/{len(D)} | err median {D.err_med.median():.3f} (hold {D.hold_med.median():.3f}) | "
           f"ok_frac median {D.ok_frac.median():.2f} (hold {D.hold_ok.median():.2f}) | IR {D.ir.sum()}")
     th = max(t.shape[0] for t in tiles); tiles = [cv2.copyMakeBorder(t, 0, th - t.shape[0], 0, 0, cv2.BORDER_CONSTANT) for t in tiles]
     tiles += [np.zeros_like(tiles[0])] * (-len(tiles) % 8)
-    cv2.imwrite(f'{IMG}/panaf_track.jpg', cv2.cvtColor(np.vstack([np.hstack(tiles[i:i + 8]) for i in range(0, len(tiles), 8)]),
+    cv2.imwrite(f"{IMG}/panaf_track{'' if TRACKER == 'kernel' else '_' + TRACKER}.jpg", cv2.cvtColor(np.vstack([np.hstack(tiles[i:i + 8]) for i in range(0, len(tiles), 8)]),
                                                          cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 80])
-    print(f'-> {IMG}/panaf_track.jpg')
+    print(f"-> {IMG}/panaf_track{'' if TRACKER == 'kernel' else '_' + TRACKER}.jpg")
 
 
 if __name__ == '__main__':
