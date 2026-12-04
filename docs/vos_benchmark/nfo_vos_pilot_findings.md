@@ -946,9 +946,13 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     to the retrained ones, so `-noC` was not mostly a calibration artefact. Decomposition over seeds: trk → nc ≈ +0.015
     (adapter training alone), nc → adapter ≈ +0.025 (the integral image). seq1 (8, selection set, not held out):
     −0.006 / +0.027 / +0.022. Source: `box_gt_before_g.bak.csv` (the g-screen score job overwrote `box_gt.csv` afterwards).
-    Recognition: not merged. The add-arm job (2066038) scored the nc arms with the 12-01 default stride 5 (595 stacks) while
-    the frozen fp table is stride 2 (1458 stacks); the merge assert stopped it. Raw nc conf seq2–4 0.690 / 0.680 / 0.670
-    (stride 5, not comparable to the table). Fix: `fullpass_add_arm.sbatch` pins NFO_RECOG_STRIDE=2.
+    **All metrics, seq2–4, job 2067468 (recognition stride 2 = the frozen table):** adapter − retrained-noC hand J +0.005
+    [−0.005, 0.014] / +0.012 [0.001, 0.023] / +0.019 [0.007, 0.034]; recog conf −0.003 [−0.012, 0.005] / +0.013 [0.002,
+    0.023] / +0.028 [0.017, 0.039]. retrained-noC − trk: hand J +0.067 / +0.061 / +0.047, recog conf +0.075 / +0.066 /
+    +0.053 (all CI > 0), box AUC +0.020 / +0.013 / +0.010. **Reading:** the integral image carries the box AUC gain
+    (≈ 60% of adapter − trk); for hand J and recognition most of the gain over trk is adapter training alone, and the
+    integral adds +0.01–0.03 on 2 of 3 seeds (seed 0 null). First run 2066038 had scored at stride 5 and stopped at the
+    merge assert; `fullpass_add_arm.sbatch` now pins NFO_RECOG_STRIDE=2.
 
 32. **g screen and SAM3 positive control (2026-12-03, cluster).** (a) g = training-only amodal head on the frozen pf adapter
     (plan Task 1, `g_screen.sh`, jobs …/2065975), seq1 8 crossings, box AUC: g 0.570, pf 0.545, trkbox 0.501; g − trkbox
@@ -956,3 +960,10 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     met**; n = 8 is too small to resolve it. g-noC 0.186: removing C from a reader trained with it, an artefact, not
     information. Parked (scope). (b) SAM3 text prompt 'tree' on seq1_s0_t11, 10 frames: 1 object, 0 empty frames, area
     ≈ 23k px, 197 ms/frame, 5.5 GB (A40) → the pipeline works; the 'person' smoke's 0 objects is a SAM3 miss on that clip.
+
+33. **SAM 3, text prompt 'person' only, no box/point (2026-12-04, cluster A40, jobs 2067467 + 2067468).** 32 fullpass
+    crossings, base checkpoint, detector + tracker, mask = union of tracks. seq2–4: hand J 0.693, box AUC 0.551, recog conf
+    0.691 (SAMURAI 0.741 / 0.615 / 0.687). Layer-SAM − SAM3 (seeds 0/1/2): box AUC +0.167 / +0.173 / +0.167, hand J
+    +0.077 / +0.078 / +0.070 (all CI > 0), recog conf ≈ 0 (−0.003 / +0.005 / +0.007, CI ∋ 0). SAM3 − SAMURAI box AUC −0.064
+    [−0.143, 0.005]. Runtime ≈ 180 ms/frame (A40), 5.5 GB. Failure mode: whole frames with no object, e.g. seq3_s4 37/46,
+    seq3_s6 36/44, seq1_s4 46/155 frames empty. Deployment-realistic arm (no t0 GT box), not equal-information.
