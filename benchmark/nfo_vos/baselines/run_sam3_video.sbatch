@@ -6,6 +6,7 @@
 #   sbatch benchmark/nfo_vos/baselines/run_sam3_video.sbatch                        # -> results/benchmark/fullpass/masks/sam3-c2/
 # Then score with the existing fullpass run (same env as its other arms):
 #   SAM3_MODE=box sbatch --export=ALL benchmark/nfo_vos/baselines/run_sam3_video.sbatch      # -> masks/sam3box-c2/ (equal information: B0 box + point)
+#   SAM3_MODE=box SAM3_TRK=1 sbatch --export=ALL benchmark/nfo_vos/baselines/run_sam3_video.sbatch   # -> masks/sam3boxtrk-c2/ (+ tracker box + point every frame, as b0trk)
 #   ARM=sam3-c2 sbatch --export=ALL benchmark/nfo_vos/eval/fullpass_add_arm.sbatch
 #SBATCH --job-name=nfo_sam3
 #SBATCH --array=0-31
