@@ -175,10 +175,10 @@ code{font-size:14px;overflow-wrap:anywhere}.scroll{overflow-x:auto}
 
 <section class="band" id="apes"><div class="wrap grid2">
 <div>
-<h2>5 · Beyond NFO: occlusion hurts SAM2 on wildlife camera traps, and the tracker transfers</h2>
+<h2>5 · Beyond NFO: occlusion hurts SAM2 on wildlife, the tracker transfers, tracker prompts alone do not help</h2>
 <p><b>Headroom.</b> On the PanAf great-ape camera-trap videos (222 test videos, SAM2 prompted with the ground-truth mask), J falls from 0.926 for clear apes to 0.742 for apes behind vegetation (−0.184 [−0.222, −0.147]).</p>
 <p><b>Tracker transfer.</b> On the 40 occluded, moving test apes whose video has ape-free frames (the empty scene), the change-map tracker stays on the ape in 34 (median error 0.14 box heights; staying at the first box: 0.81). All 9 infrared videos are tracked.</p>
-<p><b>Running now.</b> The direct test: SAM2 prompted by this tracker against SAM2 video, on those 40 videos. Pre-registered: PanAf joins the localisation claim only if the box AUC gain's CI lower bound is above zero.</p>
+<p><b>But tracker prompts alone do not beat SAM2 video on apes.</b> On those 40 videos, SAM2 prompted every frame by the tracker scores box AUC 0.539 against 0.588 for SAM2 video (−0.049 [−0.110, +0.008]) and J 0.499 against 0.649 (−0.150 [−0.215, −0.083]). The pre-registered bar (CI above zero) is not met, so PanAf stays motivation. The loss is not only tracking failure (tracked videos: −0.036 box). Untested hypothesis: a fixed-size first-frame box under large size changes, and no ape-trained adapter to recover the visible-part J (on NFO, the adapter is what recovered it).</p>
 </div>
 <figure><div class="fig" id="f-panaf" style="min-height:230px"></div>
 <figcaption>SAM2 video J on PanAf test videos by annotated occlusion level (measurement only; no Layer-SAM run on apes yet).</figcaption></figure>
@@ -197,7 +197,7 @@ code{font-size:14px;overflow-wrap:anywhere}.scroll{overflow-x:auto}
 <li><b>Novelty pass on the two-part claim</b> (empty-scene tracker + temporal integral into a frozen SAM2). Cheapest step, and the only one that can change the framing. Ancestors known: Airborne Optical Sectioning, SAM-Adapter, SAMURAI, layer separation (Learning to See Through Obstructions, CVPR 2020, arXiv 2004.01180; Neural Spline Fields, CVPR 2024, arXiv 2312.14235).</li>
 <li><b>One matched timing run</b>: SAM2 video, SAMURAI, SAM 3 (box), Layer-SAM and the one-pass variant on one GPU, same clips (ms/frame, peak memory, parameters). The cost argument against SAM 3 (848M parameters) rests on it.</li>
 <li><b>Paper figures from existing masks</b>: one qualitative strip per method, the step chart of section 1. No new runs.</li>
-<li><b>PanAf tracker-prompted SAM2 vs SAM2 video</b> (job submitted). If it passes its bar, PanAf becomes a second-dataset localisation result; if not, it stays motivation.</li>
+<li><b>SAM 3 with box + point and our tracker prompts every frame</b> (being added). This is the claim's kill test: if SAM 3 with our tracker reaches Layer-SAM's box AUC while keeping its recognition, the contribution reduces to the tracker. Done for SAM2 (0.694 vs 0.720).</li>
 <li><b>One-pass as a speed variant</b>, only if 1–3 are done: 3 seeds of the frozen-reader variant plus the end-to-end timing. Without both it is a footnote.</li>
 </ol>
 <p class="mute small">Out of scope for Dec 21: multi-person tracking (the overlaid-crossing stress test), ape training, amodal heads.</p>
@@ -241,7 +241,8 @@ const L=[
 ['Visible-part segmentation (hand J) improves','part','+0.02 to +0.03 vs SAMURAI (CI > 0); vs SAM 3 box +0.02, seed 2 n.s.'],
 ['A one-pass feature integral can replace the second encoder pass','part','−0.007 box at ≈ 39 vs 62 ms, one seed; from-scratch variant −0.058'],
 ['Fragmented occlusion hurts SAM2 on wildlife (PanAf)','ok','J 0.926 clear → 0.742 occluded; measurement, no Layer-SAM run'],
-['The tracker transfers to real occluded apes with an empty scene','open','34 / 40 videos tracked; segmentation comparison running'],
+['The tracker transfers to real occluded apes with an empty scene','ok','34 / 40 videos tracked (median error 0.14 box heights)'],
+['Tracker prompts alone beat SAM2 video on apes','no','box −0.049 [−0.110, +0.008], J −0.150 on 40 PanAf videos; no ape adapter yet'],
 ['Recognition improves over the strongest baseline','no','on par with SAMURAI; −0.03 vs SAM 3 box (CI < 0)'],
 ['Training-only amodal heads raise recognition','no','a precision/recall trade: recognition +0.028, box −0.033'],
 ['The tracker keeps identity with a second person','no','ends on the distractor in 79–86% of overlaid crossings; motion prior does not fix it'],

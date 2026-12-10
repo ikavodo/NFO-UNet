@@ -1070,3 +1070,20 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     failure modes act. Not diagnosed; hypothesis: its Kalman noise (P 50, Q 2, R 9 px², tuned on NFO walkers) and the
     one-box-width gate do not fit apes' irregular motion, and spurious peaks near the target trigger the merge rule's
     coasting. Kernel stays the tracker for PanAf.
+
+42. **Tracker-prompted SAM2 (trk) vs SAM2 video (B0) on the 40 occluded moving PanAf apes (2026-12-10, cluster job 2077640,
+    Quadro RTX 5000, commit b149fc0; `overlay/panaf_arms.py`, list `overlay/panaf40.csv`).** Pre-registered: primary trk − b0
+    box AUC, paired video bootstrap (2000, seed 0); CI lower bound > 0 → PanAf joins the localisation claim; J beside it.
+    Equal information: both arms get the SBR visible-mask tight box + distance-transform point at f0, the same JPEG frames,
+    fp16; trk = SAM2.1 image predictor per frame, prompted from frame 1 by the kernel tracker (fixed f0 box size, initialised
+    on that visible box, unlike item 40's amodal box). 121 frames per video. **Result:** box AUC b0 0.588, trk 0.539, trk − b0
+    **−0.049 [−0.110, +0.008]** (trk better in 13/40); J b0 0.649, trk 0.499, **−0.150 [−0.215, −0.083]** (9/40).
+    **Bar not met: PanAf stays motivation (the SAM2 occlusion gap), not a Layer-SAM result.** Split by item 40's tracked flag:
+    tracked (34) box −0.036 / J −0.081 (medians), lost (6) −0.117 / −0.301, so the loss is not only tracker failure. Largest
+    losses are tracked videos with a large size change (MKVhQlr857 scale 3.58, −0.470; 3O7eNQKWZC 4.56, −0.394), but the
+    association is weak: Spearman(trk − b0 box, box-height ratio) −0.23 (p = 0.15, n = 40); scale > 2: −0.078 (11) vs
+    −0.030 (29). Hypothesis, not tested: the fixed-size f0 box prompt (the f0 visible box is small; apes change size
+    1.5× in half the videos, item 39) plus memory-free per-frame decoding loses the J that SAM2's memory keeps (on NFO
+    trk also lost J to B0, 0.698 vs 0.747, and the adapter recovered it; no adapter is trained for apes). Runtime 123 vs
+    132 ms/frame (benchmark path, not timing-grade). Contact sheet `images/benchmark/overlay/panaf_arms.jpg` (green GT,
+    red b0, blue trk).
