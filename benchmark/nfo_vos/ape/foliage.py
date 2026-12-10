@@ -1,5 +1,5 @@
 """Foliage pool for planted real-foliage occlusion (Stage 1, approach A, 2026-11-13; plan
-docs/superpowers/plans/2026-11-13-ape-foliage-pool.md).
+docs/archive/superpowers/plans/2026-11-13-ape-foliage-pool.md).
 
 Sources: PanAf500 videos (any class) not in the eval subset and not camera-leaked (results/ape/leakage.csv). Per source:
   - window: the 40 consecutive frames whose union of GT ape boxes (dilated 15% per side) covers the least of the frame;

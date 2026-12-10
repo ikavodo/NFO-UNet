@@ -1,6 +1,6 @@
 # One-pass adapter: feature-space composite with a learned gate (design, 2026-10-20)
 
-**Status (2026-10-20): not pursued (user decision).** Kept as a record; the plan in `docs/layer_sam2/archive/2026-10-20-one-pass-adapter.md` is not executed.
+**Status (2026-10-20): not pursued (user decision).** Kept as a record; the plan in `docs/archive/layer_sam2/2026-10-20-one-pass-adapter.md` is not executed.
 
 ## Intent
 

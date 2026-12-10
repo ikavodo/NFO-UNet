@@ -1,4 +1,4 @@
-"""G0 (plan docs/superpowers/plans/2026-11-19-layer-sam-feature-integral.md, Task 4): are SAM2.1-b+ features shift
+"""G0 (plan docs/archive/superpowers/plans/2026-11-19-layer-sam-feature-integral.md, Task 4): are SAM2.1-b+ features shift
 equivariant under SUBJECT motion over a static scene, closely enough to align past frames' features by the tracker shift?
 
 For 30 synthetic val clips (middle frame): P0 = person over the empty scene B; P_Δ = the same person translated by Δ in x

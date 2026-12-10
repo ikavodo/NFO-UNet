@@ -1,4 +1,4 @@
-"""Stage 0 + G1 (plan docs/superpowers/plans/2026-11-19-layer-sam-feature-integral.md, Task 5).
+"""Stage 0 + G1 (plan docs/archive/superpowers/plans/2026-11-19-layer-sam-feature-integral.md, Task 5).
 
 Stage 0: train the feature-integral aggregator (feat_integral.FeatIntegral) ALONE on the clean-feature loss
 L_C = mean_s mean_{Ω} [1 − cos(Ĉ^s, T^s)] (T = features of frame t without the occluder, same noise and sway; Ω = hidden

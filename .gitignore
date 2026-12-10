@@ -198,8 +198,4 @@ docs/poster/poster_latex/plots/talk/clip.mp4
 images/panaf/
 
 # personal / unpublished notes (kept local, repo is public)
-docs/external/
-docs/progress_review_ait.md
-docs/talk.md
-docs/human annot.rtf
-docs/adil_sorted.bib
+docs/local/

@@ -9,7 +9,7 @@ Status: **idea, no experiments run.** Written in a PanAf20K session (`../PanAf20
 >    The paper's "reliant on background videos at test time" refers to the dual-stream F + B model. So (A) would remove
 >    the paired background at *training* time, not inference. Settle this from their code before E1/E2.
 > 2. **(B) overlaps a closed decision.** It is the one-pass adapter of
->    `docs/layer_sam2/archive/2026-10-20-one-pass-adapter-design.md`, "not pursued (user decision)". Reopen only
+>    `docs/archive/layer_sam2/2026-10-20-one-pass-adapter-design.md`, "not pursued (user decision)". Reopen only
 >    explicitly. Its measured encoder time, 24.8 ms/pass on the laptop, puts one-pass Layer-SAM at ≈ 36 ms/frame vs
 >    61 ms now and 53 ms for SAM2 video (derived). The on/off switch (`eval/dual_expert.py`) already limits the second
 >    pass to fragmented frames.

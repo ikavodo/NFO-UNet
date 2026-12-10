@@ -3,7 +3,7 @@
 Status: **live**, not started. Written for an implementing session. Data generation is out of scope: §3 lists only
 what the data must provide; another session builds it.
 
-Read first: `docs/vos_benchmark/archive/nfo_vos_pilot_findings_full.md` (last four sections) and
+Read first: `docs/archive/vos_benchmark/nfo_vos_pilot_findings_full.md` (last four sections) and
 `docs/vos_benchmark/nfo_failure_log.md` (2026-10-16 lines).
 
 ## 0. Why (measured, 2026-10-16, NFO seq1, 11 windows with integral image history)
@@ -79,7 +79,7 @@ picked the same background object in both images. The adapter learns their combi
 Here P^ℓ is a 1×1 projection to d = 32, with one shared P^ℓ for all three terms (weight-tied Siamese).
 - Ancestor: Fully Convolutional Siamese Networks for Change Detection (Daudt, Le Saux, Boulch, ICIP 2018,
   arXiv 1810.08462). Its concatenation and difference variants are the two fusion rows of the ablation (§6).
-- Why the difference is given explicitly (derived, `training/plan_feature_layers_training.md` §9): with
+- Why the difference is given explicitly (derived, `../archive/layer_sam2/plan_feature_layers_training.md` §9): with
   F = F_bg + Δ, the person evidence a template can carry is Δ_p = F_C − F_B. It is the matched-filter template.
   On the synthetic clips no *hand-made* template beat the energy detector, because template error ‖e‖² was large.
   A learned fusion can down-weight unreliable template parts. That is the bet.
@@ -137,7 +137,7 @@ Here P^ℓ is a 1×1 projection to d = 32, with one shared P^ℓ for all three t
 
 ## 3. Data interface (what the data session must deliver; not how)
 
-Per clip (GPJATK walkers, foliage occluder ≡ background, the `data/synthetic_nfo_design.md` setting), and per frame t:
+Per clip (GPJATK walkers, foliage occluder ≡ background, the `synthetic_nfo_design.md` setting), and per frame t:
 - I_t, grayscale (NFO is grayscale);
 - B, the empty scene, built by the NFO protocol (warm-up pixel median);
 - S_t (full silhouette), V_t (modal visible), O_t (observable in ≥ 1 aligned history frame);
@@ -254,7 +254,7 @@ That is a few ×0.1 s per frame, against about 1 s/frame plus depth for Diffusio
 3. The adapter plus a training loop (frozen SAM2 in fp16/bf16, adapter fp32), with logged parameter count and
    wall-clock.
 4. G2 on val, with ablations only after G2 passes.
-5. G3 on NFO; append the results to `archive/nfo_vos_pilot_findings_full.md` and the failures to `nfo_failure_log.md`.
+5. G3 on NFO; append the results to `../archive/vos_benchmark/nfo_vos_pilot_findings_full.md` and the failures to `nfo_failure_log.md`.
 
 Working rules: code and .md only in git; commit messages end with the Co-Authored-By line; save visual traces in the
 repo and let the user judge them; ask before dispatching subagents.

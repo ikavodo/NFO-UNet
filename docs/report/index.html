@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layer-SAM: status for a collaborator</title>
+<meta name="claude:search" content="A research status report on segmenting people seen through foliage with a frozen SAM2 model, a static-camera empty scene and a temporal integral image. It shows the method as a diagram, the held-out results as charts, what is supported and what is not, and a ranked plan for the next paper deadline. Reads like a lab poster turned into a long report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lab's status report for an expert colleague: plain, exact, every number sourced.
+   IDEA: a lab poster unrolled: one finding per band, each with its own figure.
+   PICTURE: the step chart of box AUC from SAMURAI to Layer-SAM, then the pipeline drawn as data flow.
+   COLOUR and TYPE: oxford blue band, white panels, magenta for our method only; Red Hat Display + Red Hat Text.
+   LAYOUT: title band with key figures, then numbered findings, ledger, plan, questions. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#121826,#e8ecf4);--mute:light-dark(#5b6476,#9aa5b8);
+--rule:light-dark(#dfe4ec,#243049);--panel:light-dark(#f3f6fa,#111b2e);--band:light-dark(#0b1f4b,#070f26);
+--ours:light-dark(#d6105a,#ff5a93);--step:light-dark(#2f5d9e,#7da2e0);--base:light-dark(#8d96a6,#6f7a8e);
+--ok:light-dark(#1d7a4a,#5cc98d);--warn:light-dark(#a86500,#f0b44c);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(30px,4.4vw,48px);font-weight:700}h2{font-size:clamp(24px,2.6vw,32px);font-weight:700}h3{font-size:19px;font-weight:700}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+.top{background:var(--band);color:#fff}.top .mute{color:#b9c4dc}
+.mute{color:var(--mute)}.small{font-size:14px}
+p{max-width:72ch;margin:.4em 0 .9em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px;margin-top:28px;background:#24376a}
+.kpi{background:var(--band);padding:16px 18px}.kpi b{display:block;font:700 clamp(28px,3vw,38px)/1.1 "Red Hat Display",sans-serif}
+.kpi b.ours{color:#ff6b9f}.kpi span{font-size:14px;color:#c9d2e6}
+nav.scroll{display:flex;gap:18px;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);white-space:nowrap;font-size:14px}
+nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid transparent}nav a:hover,nav a:focus{border-color:var(--ours)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:5}}
+section+section{border-top:1px solid var(--rule)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+img{max-width:100%;height:auto;display:block;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--mute)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.ours td{color:var(--ours);font-weight:700}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.c-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.c-part{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.c-no{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.c-open{background:color-mix(in srgb,var(--step) 15%,transparent);color:var(--step)}
+.note{background:var(--panel);border-left:3px solid var(--step);padding:12px 16px;margin:14px 0;font-size:15px}
+ol.plan li{margin:0 0 12px;max-width:80ch}ol.plan b{font-family:"Red Hat Display",sans-serif}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 8px;border-radius:4px;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:3}
+code{font-size:14px;overflow-wrap:anywhere}.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+<p class="mute small" style="margin:0 0 10px">Layer-SAM · status on 10 Dec 2026 · for a collaborator new to the project</p>
+<h1>A static camera's empty scene tells SAM2 where a person is behind foliage. It does not yet tell it more about what the person is.</h1>
+<p class="mute">Held-out NFO sequences 2–4: 24 whole crossings of a person walking behind dense foliage, fixed camera. All arms get the same first-frame box and point. Layer-SAM numbers are means over 3 training seeds; differences are paired bootstraps over crossings (95% CI).</p>
+<div class="kpis">
+<div class="kpi"><b class="ours">+0.10</b><span>box AUC over SAMURAI (0.720 vs 0.615), CI &gt; 0 on every seed</span></div>
+<div class="kpi"><b class="ours">+0.025</b><span>box AUC from the temporal integral alone, against a retrained no-integral control</span></div>
+<div class="kpi"><b>−0.03</b><span>recognition confidence against SAM 3 given the same box prompt (CI &lt; 0)</span></div>
+<div class="kpi"><b>61 ms</b><span>per frame, two encoder passes (SAM2 video 53 ms, same laptop GPU)</span></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections"><a href="#setting">Setting</a><a href="#method">Method</a><a href="#where">1 · Where the gain comes from</a><a href="#integral">2 · The integral image</a><a href="#trade">3 · Localisation vs recognition</a><a href="#speed">4 · One-pass speed-up</a><a href="#apes">5 · Beyond NFO</a><a href="#ledger">Ledger</a><a href="#plan">Dec 21</a><a href="#questions">Questions</a></nav>
+
+<section class="band" id="setting"><div class="wrap grid2">
+<div>
+<h2>The setting: the body is visible only in fragments</h2>
+<p><b>NFO</b> is four grayscale sequences (800×600) from a fixed camera. One person walks behind dense foliage, so at any frame only scattered pieces of the body are visible (<i>fragmented occlusion</i>). Ground truth: dense hand-drawn boxes around the whole person, and sparse hand masks of the <i>visible</i> pixels (23 frames on the test sequences).</p>
+<p><b>Why promptable video segmenters struggle.</b> SAM2, SAMURAI and SAM 3 carry the target with a memory built from their own past masks. Here those masks are mostly fragments and foliage, so the memory drifts and the trackers lose the person (box AUC 0.61–0.65).</p>
+<p><b>What they ignore.</b> With a static camera, the scene without the person (the <i>empty scene</i>, a median of person-free frames) is available. The method is built on that one extra input, and it is the method's stated requirement.</p>
+</div>
+<figure><img src="img/qual.jpg" alt="A walking person behind branches; the human label covers the visible body; SAM2.1 masks only the legs; Layer-SAM masks most of the visible body." loading="lazy">
+<figcaption>One test frame. SAM2.1 video keeps only the leg fragments (precision 96%, recall 64% against the human label); Layer-SAM recovers most of the visible body (92% / 82%).</figcaption></figure>
+</div></section>
+
+<section class="band" id="method"><div class="wrap">
+<h2>The method: reference every frame to the empty scene, then integrate the recent past</h2>
+<figure>
+<svg viewBox="0 0 1120 330" role="img" aria-label="Pipeline: frame and empty scene go through the frozen SAM2 encoder; their feature difference drives a tracker that prompts SAM2 every frame; six past frames are shifted by the tracked motion, gated against the empty scene and averaged into an integral image; a small adapter adds residuals from these features to SAM2 before its decoder." style="width:100%;height:auto;color:var(--ink)">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+<g stroke="currentColor" stroke-width="1.4" fill="none">
+<rect x="10" y="30" width="150" height="46" rx="6"/><rect x="10" y="140" width="150" height="46" rx="6"/><rect x="10" y="250" width="150" height="46" rx="6"/>
+<rect x="250" y="20" width="170" height="176" rx="6" stroke-dasharray="5 4"/>
+<rect x="250" y="250" width="170" height="46" rx="6"/>
+<rect x="500" y="30" width="170" height="46" rx="6"/>
+<rect x="500" y="140" width="170" height="46" rx="6"/>
+<rect x="750" y="110" width="160" height="106" rx="6" stroke="var(--ours)" stroke-width="2.4"/>
+<rect x="980" y="110" width="130" height="106" rx="6" stroke-dasharray="5 4"/>
+</g>
+<text x="85" y="58" text-anchor="middle">frame t</text>
+<text x="85" y="168" text-anchor="middle">empty scene B</text>
+<text x="85" y="270" text-anchor="middle">past frames</text><text x="85" y="287" text-anchor="middle">t−6 … t−1</text>
+<text x="335" y="100" text-anchor="middle" font-weight="700">SAM2.1 b+ encoder</text><text x="335" y="118" text-anchor="middle" class="mute">frozen</text>
+<text x="335" y="270" text-anchor="middle">integral image C</text><text x="335" y="287" text-anchor="middle">shift · gate · weight</text>
+<text x="585" y="50" text-anchor="middle">change map</text><text x="585" y="67" text-anchor="middle">1 − cos(F_t, F_B)</text>
+<text x="585" y="160" text-anchor="middle">kernel tracker</text><text x="585" y="177" text-anchor="middle">box + point, each frame</text>
+<text x="830" y="140" text-anchor="middle" font-weight="700" fill="var(--ours)">adapter</text>
+<text x="830" y="160" text-anchor="middle">730k parameters</text><text x="830" y="178" text-anchor="middle">zero-init residuals</text><text x="830" y="196" text-anchor="middle">strides 16 / 8 / 4</text>
+<text x="1045" y="150" text-anchor="middle" font-weight="700">SAM2 decoder</text><text x="1045" y="168" text-anchor="middle">frozen</text><text x="1045" y="190" text-anchor="middle">→ mask</text>
+<g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ar)">
+<path d="M160 53H248"/><path d="M160 163H248"/><path d="M160 273H248"/>
+<path d="M420 53H498"/><path d="M585 76V138"/>
+<path d="M335 250V198"/>
+<path d="M420 120C600 120 640 128 748 140"/>
+<path d="M670 163C710 163 720 175 748 178" stroke-dasharray="4 3"/>
+<path d="M910 163H978"/>
+<path d="M670 175C760 240 900 240 1000 218" stroke-dasharray="4 3"/>
+<path d="M500 168C460 220 440 250 422 262"/>
+</g>
+<text x="540" y="104">F_t, F_C, F_B, evidence a</text>
+<text x="436" y="232">motion v</text>
+<text x="770" y="252">prompt (point token corrected)</text>
+</g></svg>
+<figcaption>Per frame, no memory. The tracker matches a fixed-size box on the change map and prompts SAM2 every frame. The integral image C averages the changed pixels of the six previous frames after shifting each by the tracked walking speed (shift = v · age), with recency weights; a = how much evidence each pixel has. The adapter is trained only on synthetic people composited behind procedural foliage; at initialisation it equals SAM2 with tracker prompts. Ancestor of C: Airborne Optical Sectioning (arXiv 2111.06959, 2207.13344). Code: <code>benchmark/nfo_vos/adapter/</code>.</figcaption>
+</figure>
+<figure style="margin-top:26px"><img src="img/nfo_inputs.jpg" alt="Three test frames: tracker box, empty scene, integral image, evidence mass, hand label, SAMURAI mask, Layer-SAM mask." loading="lazy">
+<figcaption>The inputs on three test frames (one per scene): tracker box, empty scene B, integral image C (labelled with its older name "composite"), evidence mass a, hand label (grey = unsure), SAMURAI and Layer-SAM with their J against the label.</figcaption></figure>
+</div></section>
+
+<section class="band" id="where"><div class="wrap grid2">
+<div>
+<h2>1 · Two thirds of the gain is the empty-scene tracker; the integral adds the rest</h2>
+<p>Each step changes one thing and keeps the others fixed. Re-prompting a memory-free SAM2 every frame from the change-map tracker (<i>trk</i>) is the largest step. Training the adapter without any history (C replaced by the empty scene, retrained from scratch) adds a little. The motion-aligned integral of past frames adds +0.017 to +0.030 per seed on top.</p>
+<p class="small mute">The alternative reading, "it is just per-frame re-prompting from background subtraction", is partly true and is stated as such: the claim is the two-part one (tracker + integral). Feeding the same tracker prompts to SAM2 <i>with</i> memory (b0trk) reaches 0.694, still below 0.720.</p>
+</div>
+<figure><div class="fig" id="f-ladder" style="min-height:330px"></div>
+<figcaption>Box AUC (LaSOT one-pass success AUC of the mask's bounding box against the GT box), held-out, 24 crossings. Grey: baselines. Blue: steps toward the method. Magenta: Layer-SAM, mean of 3 seeds (0.717 / 0.724 / 0.718).</figcaption></figure>
+</div>
+<div class="wrap scroll" style="margin-top:28px">
+<table class="stack"><thead><tr><th>method</th><th>what changes</th><th class="n">box AUC</th><th class="n">hand J</th><th class="n">recognition conf</th></tr></thead><tbody id="t-main"></tbody></table>
+<p class="small mute">Hand J: IoU with the hand masks of visible pixels. Recognition conf: YOLO11m confidence on 5-frame masked, motion-aligned stacks (does the mask keep the evidence a detector needs?). Retrained no-integral J and recognition are per-seed deltas subtracted from the Layer-SAM seeds (derived). SAM 3 runtime ≈ 168–180 ms/frame on an A40 (not comparable with the laptop numbers).</p>
+</div></section>
+
+<section class="band" id="integral"><div class="wrap grid2">
+<div>
+<h2>2 · The integral image helps localisation on every seed, the other metrics on two of three</h2>
+<p>The control retrains the same adapter, same recipe and seeds, with C := empty scene and a := 0 in training and test. This is the one-variable test: tracker, empty scene, adapter and training data are identical in both arms.</p>
+<p>Box AUC gains are positive with CI above zero for all seeds. For hand J and recognition, seed 0 is null and seeds 1–2 are positive. Removing C from the trained model at inference (a weaker test) gives similar box deltas (+0.018 / +0.032 / +0.037), so that earlier result was not mostly a calibration artefact.</p>
+</div>
+<figure><div class="fig" id="f-forest" style="min-height:300px"></div>
+<figcaption>Layer-SAM − retrained no-integral control, per seed (0, 1, 2), 95% CI from a 5000× paired bootstrap over the 24 crossings.</figcaption></figure>
+</div></section>
+
+<section class="band" id="trade"><div class="wrap grid2">
+<div>
+<h2>3 · Layer-SAM localises best; SAM 3 with the same prompt recognises best</h2>
+<p>Localisation and recognition do not move together. Tracker prompts alone raise box AUC but lower recognition (trk 0.617). The adapter recovers it to SAMURAI's level. SAM 3 given the same box and point is the strongest baseline on recognition (0.728) while localising worse (0.654).</p>
+<p>Every attempt to push recognition through the integral (training-only amodal heads) moved the precision/recall operating point instead of improving the mask (recognition +0.028, box −0.033). Recognition confidence rewards precise masks; box AUC against whole-person boxes rewards fuller ones. Hand J is the neutral visible-pixel metric, and there Layer-SAM's lead over SAM 3 is small (+0.02, seed 2 not significant).</p>
+</div>
+<figure><div class="fig" id="f-trade" style="min-height:340px"></div>
+<figcaption>Each method once: box AUC (x) against recognition confidence (y), held-out. Hover a point for its numbers. Layer-SAM is the 3-seed mean.</figcaption></figure>
+</div></section>
+
+<section class="band" id="speed"><div class="wrap grid2">
+<div>
+<h2>4 · One-pass Layer-SAM: 39 instead of 62 ms per frame, at −0.007 box AUC</h2>
+<p>The current method encodes two images per frame: the frame and the pixel integral image C. Two thirds of its time is the encoder. The one-pass variant builds the integral from the <i>cached</i> encoder features of the past frames (shifted by the same motion, mixed per cell with a learned "nothing here" slot that points at the empty scene) and skips the second pass.</p>
+<p><b>Status.</b> Read through the frozen pixel adapter, the one-pass integral reaches box AUC 0.710 against 0.717 for the two-pass method (−0.007 [−0.009, −0.005], seed 0 only). It recovers about 60% of the integral's box gain (0.710 vs no-integral 0.699). Trained from scratch without a teacher, it reaches only 0.653–0.676 over 3 seeds. Not yet shown: 3 seeds of the good variant, and an end-to-end timing with the GPU tracker (0.35 vs 4.6 ms, ported) and a compiled encoder (−5.5 ms measured in isolation). Projected ≈ 29 ms/frame (derived, not run).</p>
+<p class="small mute">Details of the design and every intermediate test: the "Feature Layer-SAM" page (<code>docs/layer_sam2/feature_layer_sam.html</code>).</p>
+</div>
+<figure><div class="fig" id="f-speed" style="min-height:250px"></div>
+<figcaption>Per-stage time, laptop RTX PRO 4000, 11 seq1 windows, synchronised per stage (stage sums slightly exceed the end-to-end totals). The tracker is the CPU version timed here; it now runs on the GPU in 0.35 ms.</figcaption></figure>
+</div></section>
+
+<section class="band" id="apes"><div class="wrap grid2">
+<div>
+<h2>5 · Beyond NFO: occlusion hurts SAM2 on wildlife camera traps, and the tracker transfers</h2>
+<p><b>Headroom.</b> On the PanAf great-ape camera-trap videos (222 test videos, SAM2 prompted with the ground-truth mask), J falls from 0.926 for clear apes to 0.742 for apes behind vegetation (−0.184 [−0.222, −0.147]).</p>
+<p><b>Tracker transfer.</b> On the 40 occluded, moving test apes whose video has ape-free frames (the empty scene), the change-map tracker stays on the ape in 34 (median error 0.14 box heights; staying at the first box: 0.81). All 9 infrared videos are tracked.</p>
+<p><b>Running now.</b> The direct test: SAM2 prompted by this tracker against SAM2 video, on those 40 videos. Pre-registered: PanAf joins the localisation claim only if the box AUC gain's CI lower bound is above zero.</p>
+</div>
+<figure><div class="fig" id="f-panaf" style="min-height:230px"></div>
+<figcaption>SAM2 video J on PanAf test videos by annotated occlusion level (measurement only; no Layer-SAM run on apes yet).</figcaption></figure>
+</div></section>
+
+<section class="band" id="ledger"><div class="wrap">
+<h2>What is supported, and what is not</h2>
+<p class="mute">Constructive results first. "Partly": supported with a stated caveat. Dead ends are one line each; the full record is the findings log in the repo.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>claim</th><th>verdict</th><th>evidence</th></tr></thead><tbody id="t-ledger"></tbody></table></div>
+<div class="note">Not claimed: a recognition gain over the strongest baseline; robustness to several people (with a second walker the tracker ends on the wrong person in 79–86% of overlaid crossings); results beyond NFO; any speed advantage before a matched timing run. The method requires a static camera and an empty scene.</div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+<h2>Toward the Dec 21 paper: what to do, in order</h2>
+<ol class="plan">
+<li><b>Novelty pass on the two-part claim</b> (empty-scene tracker + temporal integral into a frozen SAM2). Cheapest step, and the only one that can change the framing. Ancestors known: Airborne Optical Sectioning, SAM-Adapter, SAMURAI, layer separation (Learning to See Through Obstructions, CVPR 2020, arXiv 2004.01180; Neural Spline Fields, CVPR 2024, arXiv 2312.14235).</li>
+<li><b>One matched timing run</b>: SAM2 video, SAMURAI, SAM 3 (box), Layer-SAM and the one-pass variant on one GPU, same clips (ms/frame, peak memory, parameters). The cost argument against SAM 3 (848M parameters) rests on it.</li>
+<li><b>Paper figures from existing masks</b>: one qualitative strip per method, the step chart of section 1. No new runs.</li>
+<li><b>PanAf tracker-prompted SAM2 vs SAM2 video</b> (job submitted). If it passes its bar, PanAf becomes a second-dataset localisation result; if not, it stays motivation.</li>
+<li><b>One-pass as a speed variant</b>, only if 1–3 are done: 3 seeds of the frozen-reader variant plus the end-to-end timing. Without both it is a footnote.</li>
+</ol>
+<p class="mute small">Out of scope for Dec 21: multi-person tracking (the overlaid-crossing stress test), ape training, amodal heads.</p>
+</div></section>
+
+<section class="band" id="questions"><div class="wrap">
+<h2>Questions where an outside view would help</h2>
+<ol class="plan">
+<li>Recognition: SAM 3 masks are more precise (it recognises better while localising worse). Is a mask that trades recall for precision the right target for "usable evidence", or is the recognition metric (detector confidence on masked, aligned 5-frame stacks) the wrong instrument?</li>
+<li>Box AUC is computed against boxes around the whole person, which favours fuller masks. With only 23 hand-labelled test frames, what would you accept as the primary metric for visible-part segmentation?</li>
+<li>Is "reference each frame to a known empty scene, then integrate motion-aligned changes" known under another name in background subtraction, layer separation or burst imaging, applied to a promptable segmenter?</li>
+<li>The one-pass integral built from cached encoder features is weaker than encoding the pixel integral. Hiera's global attention makes features of a shifted frame differ from shifted features. Is there a standard remedy (equivariant pooling, feature-space alignment) we should try first?</li>
+</ol>
+<p class="small mute">Sources: findings log <code>docs/vos_benchmark/nfo_vos_pilot_findings.md</code> (§4; items 22–23, 25, 27, 31, 33–40), meta-scientific report of 4 Dec <code>docs/vos_benchmark/2026-12-04-meta-scientific-report.md</code>, PanAf gap in the PanAf20K repo (<code>panaf/sam2_gap.py</code>).</p>
+</div></section>
+
+<div class="tip" id="tip"></div>
+<script>
+{
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const col=k=>({b:'var(--base)',s:'var(--step)',o:'var(--ours)'}[k]);
+const tip=document.getElementById('tip');
+const showTip=(e,t)=>{tip.textContent=t;tip.style.opacity=1;const r=document.body.getBoundingClientRect();tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top-30)+'px'};
+const hideTip=()=>{tip.style.opacity=0};
+
+const M=[ // name, what, box, J, recog, kind
+['SAM 3, text "person"','no box: deployment-realistic',0.551,0.693,0.691,'b'],
+['SAM2.1 video (B0)','memory, first-frame prompt',0.611,0.747,0.689,'b'],
+['SAMURAI (T1)','B0 + Kalman memory selection',0.615,0.741,0.687,'b'],
+['SAM 3, box + point','same prompt as ours',0.654,0.748,0.728,'b'],
+['trk','SAM2 image, tracker prompt each frame',0.680,0.698,0.617,'s'],
+['b0trk','SAM2 video + tracker prompts',0.694,0.757,0.646,'s'],
+['retrained, no integral','adapter trained with C := B (3 seeds)',0.695,0.756,0.682,'s'],
+['Layer-SAM','adapter + integral image (3 seeds)',0.720,0.768,0.694,'o']];
+document.getElementById('t-main').innerHTML=M.map(r=>`<tr class="${r[5]=='o'?'ours':''}"><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2].toFixed(3)}</td><td class="n">${r[3].toFixed(3)}</td><td class="n">${r[4].toFixed(3)}</td></tr>`).join('');
+
+const L=[
+['Layer-SAM localises the person better than SAM2, SAMURAI and SAM 3 with the same prompt','ok','box AUC +0.10 vs SAMURAI, +0.065 vs SAM 3 box; every seed CI > 0'],
+['The empty-scene tracker is the largest single step','ok','trk 0.680 vs SAMURAI 0.615'],
+['The temporal integral contributes beyond a retrained no-integral control','part','box +0.017 / +0.030 / +0.028 (all CI > 0); J and recognition on 2 of 3 seeds'],
+['Visible-part segmentation (hand J) improves','part','+0.02 to +0.03 vs SAMURAI (CI > 0); vs SAM 3 box +0.02, seed 2 n.s.'],
+['A one-pass feature integral can replace the second encoder pass','part','−0.007 box at ≈ 39 vs 62 ms, one seed; from-scratch variant −0.058'],
+['Fragmented occlusion hurts SAM2 on wildlife (PanAf)','ok','J 0.926 clear → 0.742 occluded; measurement, no Layer-SAM run'],
+['The tracker transfers to real occluded apes with an empty scene','open','34 / 40 videos tracked; segmentation comparison running'],
+['Recognition improves over the strongest baseline','no','on par with SAMURAI; −0.03 vs SAM 3 box (CI < 0)'],
+['Training-only amodal heads raise recognition','no','a precision/recall trade: recognition +0.028, box −0.033'],
+['The tracker keeps identity with a second person','no','ends on the distractor in 79–86% of overlaid crossings; motion prior does not fix it'],
+['SAM2 memory variants close the gap','no','oracle bound +0.012 J; closed']];
+const chip={ok:['c-ok','supported'],part:['c-part','partly'],no:['c-no','not supported'],open:['c-open','open']};
+document.getElementById('t-ledger').innerHTML=L.map(r=>`<tr><td>${r[0]}</td><td><span class="chip ${chip[r[1]][0]}">${chip[r[1]][1]}</span></td><td>${r[2]}</td></tr>`).join('');
+
+function svgIn(id){const box=document.getElementById(id);const s=document.createElementNS('http://www.w3.org/2000/svg','svg');box.appendChild(s);return s}
+
+// 1. dot ladder
+const s1=svgIn('f-ladder');
+function d1(){const W=s1.clientWidth,H=s1.clientHeight,narrow=W<520;const lw=narrow?120:190,x0=lw,x1=W-48,lo=0.53,hi=0.74;const X=v=>x0+(v-lo)/(hi-lo)*(x1-x0);
+const rows=M.slice().sort((a,b)=>a[2]-b[2]);const rh=(H-40)/rows.length;let g='';
+for(const t of [0.55,0.60,0.65,0.70]){g+=`<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H-28}" stroke="var(--rule)"/><text x="${X(t)}" y="${H-10}" font-size="12" text-anchor="middle" fill="var(--mute)">${t.toFixed(2)}</text>`}
+rows.forEach((r,i)=>{const y=12+i*rh+rh/2;const nm=narrow?r[0].replace(', text "person"',' text').replace(', box + point',' box').replace(' (B0)','').replace(' (T1)','').replace('retrained, no integral','no integral'):r[0];
+g+=`<text x="${x0-10}" y="${y+4}" font-size="13" text-anchor="end" fill="var(--ink)" font-weight="${r[5]=='o'?700:400}">${nm}</text><line x1="${X(lo)}" x2="${X(r[2])}" y1="${y}" y2="${y}" stroke="${col(r[5])}" stroke-width="2" opacity=".35"/><circle cx="${X(r[2])}" cy="${y}" r="${r[5]=='o'?7:5.5}" fill="${col(r[5])}" stroke="var(--bg)" stroke-width="2"/><text x="${X(r[2])+11}" y="${y+4}" font-size="12.5" fill="var(--ink)">${r[2].toFixed(3)}</text>`});
+s1.innerHTML=g}
+new ResizeObserver(d1).observe(s1);
+
+// 2. forest
+const F=[['box AUC',[[.017,.012,.022],[.030,.024,.037],[.028,.020,.037]]],['hand J',[[.005,-.005,.014],[.012,.001,.023],[.019,.007,.034]]],['recognition',[[-.003,-.012,.005],[.013,.002,.023],[.028,.017,.039]]]];
+const s2=svgIn('f-forest');
+function d2(){const W=s2.clientWidth,H=s2.clientHeight;const lw=W<520?90:110,x0=lw,x1=W-20,lo=-0.02,hi=0.045;const X=v=>x0+(v-lo)/(hi-lo)*(x1-x0);let g='';
+const gh=(H-40)/3;
+for(const t of [-0.01,0,0.01,0.02,0.03,0.04]){g+=`<line x1="${X(t)}" x2="${X(t)}" y1="4" y2="${H-28}" stroke="${t==0?'var(--mute)':'var(--rule)'}" ${t==0?'stroke-width="1.5"':''}/><text x="${X(t)}" y="${H-10}" font-size="12" text-anchor="middle" fill="var(--mute)">${t>0?'+':''}${t.toFixed(2)}</text>`}
+F.forEach((f,i)=>{const yc=8+i*gh;g+=`<text x="4" y="${yc+gh/2+4}" font-size="13" fill="var(--ink)">${f[0]}</text>`;
+f[1].forEach((d,j)=>{const y=yc+gh*(j+1)/4;const pos=d[1]>0;g+=`<line x1="${X(d[1])}" x2="${X(d[2])}" y1="${y}" y2="${y}" stroke="var(--ours)" stroke-width="2" opacity="${pos?1:.45}"/><circle class="hit" cx="${X(d[0])}" cy="${y}" r="5" fill="${pos?'var(--ours)':'var(--bg)'}" stroke="var(--ours)" stroke-width="2" data-t="${f[0]}, seed ${j}: ${d[0]>0?'+':''}${d[0].toFixed(3)} [${d[1].toFixed(3)}, ${d[2].toFixed(3)}]"/><text x="${x0-8}" y="${y+4}" font-size="11.5" text-anchor="end" fill="var(--mute)">s${j}</text>`})});
+s2.innerHTML=g+`<text x="${x1}" y="14" font-size="12" text-anchor="end" fill="var(--mute)">filled = CI above 0</text>`;bindHits(s2)}
+new ResizeObserver(d2).observe(s2);
+
+// 3. trade scatter
+const s3=svgIn('f-trade');
+function d3(){const W=s3.clientWidth,H=s3.clientHeight,narrow=W<520;const x0=48,x1=W-16,y0=H-40,y1=10;const bx=[0.53,0.74],by=[0.6,0.74];
+const X=v=>x0+(v-bx[0])/(bx[1]-bx[0])*(x1-x0),Y=v=>y0-(v-by[0])/(by[1]-by[0])*(y0-y1);let g='';
+for(const t of [0.55,0.60,0.65,0.70]){g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${y1}" y2="${y0}" stroke="var(--rule)"/><text x="${X(t)}" y="${y0+16}" font-size="12" text-anchor="middle" fill="var(--mute)">${t.toFixed(2)}</text>`}
+for(const t of [0.62,0.66,0.70,0.74]){g+=`<line x1="${x0}" x2="${x1}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)"/><text x="${x0-6}" y="${Y(t)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${t.toFixed(2)}</text>`}
+g+=`<text x="${(x0+x1)/2}" y="${H-4}" font-size="12.5" text-anchor="middle" fill="var(--mute)">box AUC (localisation) →</text><text transform="translate(12 ${(y0+y1)/2}) rotate(-90)" font-size="12.5" text-anchor="middle" fill="var(--mute)">recognition conf →</text>`;
+const short={'SAM 3, text "person"':'SAM 3 text','SAM2.1 video (B0)':'SAM2 video','SAMURAI (T1)':'SAMURAI','SAM 3, box + point':'SAM 3 box','retrained, no integral':'no integral'};
+const off={'SAM2.1 video (B0)':[0,-13,'middle'],'SAMURAI (T1)':[4,20,'start'],'SAM 3, text "person"':[0,20,'middle'],'SAM 3, box + point':[10,4,'start'],'trk':[10,4,'start'],'b0trk':[10,4,'start'],'retrained, no integral':[-10,18,'end'],'Layer-SAM':[-8,-13,'end']};
+M.forEach(r=>{const cx=X(r[2]),cy=Y(r[4]),o=off[r[0]];g+=`<circle class="hit" cx="${cx}" cy="${cy}" r="${r[5]=='o'?8:6}" fill="${col(r[5])}" stroke="var(--bg)" stroke-width="2" data-t="${r[0]}: box ${r[2].toFixed(3)}, recognition ${r[4].toFixed(3)}, J ${r[3].toFixed(3)}"/><text x="${cx+o[0]}" y="${cy+o[1]}" font-size="${narrow?11.5:12.5}" text-anchor="${o[2]}" fill="var(--ink)" font-weight="${r[5]=='o'?700:400}">${short[r[0]]||r[0]}</text>`});
+s3.innerHTML=g;bindHits(s3)}
+new ResizeObserver(d3).observe(s3);
+
+// 4. speed stacked bars
+const S=[['two-pass (current)',62.3,[['encoder ×2',46.8],['tracker',3.8],['adapter',3.6],['decoder',2.5],['rest',6.5]]],['one-pass',38.8,[['encoder',25.3],['tracker',4.0],['integral',1.8],['adapter',3.0],['decoder',2.5],['rest',3.9]]]];
+const s4=svgIn('f-speed');
+function d4(){const W=s4.clientWidth,H=s4.clientHeight;const x0=W<520?84:120,x1=W-60,mx=70;const X=v=>x0+v/mx*(x1-x0);let g='';
+for(const t of [0,20,33,60]){g+=`<line x1="${X(t)}" x2="${X(t)}" y1="8" y2="${H-28}" stroke="${t==33?'var(--mute)':'var(--rule)'}" ${t==33?'stroke-dasharray="4 3"':''}/><text x="${X(t)}" y="${H-10}" font-size="12" text-anchor="middle" fill="var(--mute)">${t==33?'33 = 30 fps':t+' ms'}</text>`}
+S.forEach((b,i)=>{const y=24+i*((H-60)/2),h=40;let acc=0;g+=`<text x="${x0-10}" y="${y+h/2+4}" font-size="13" text-anchor="end" fill="var(--ink)">${b[0]}</text>`;
+b[2].forEach((p,j)=>{const xa=X(acc),w=X(acc+p[1])-xa;acc+=p[1];const enc=j==0;g+=`<rect class="hit" x="${xa}" y="${y}" width="${Math.max(w-2,1)}" height="${h}" rx="3" fill="${enc?'var(--step)':'var(--base)'}" opacity="${enc?1:.55+.08*j}" data-t="${b[0]}: ${p[0]} ${p[1]} ms"/>`;if(w>58)g+=`<text x="${xa+6}" y="${y+h/2+4}" font-size="12" fill="#fff">${p[0]}</text>`});
+g+=`<text x="${X(acc)+6}" y="${y+h/2+4}" font-size="13" font-weight="700" fill="var(--ink)">${b[1]}</text>`});
+s4.innerHTML=g;bindHits(s4)}
+new ResizeObserver(d4).observe(s4);
+
+// 5. PanAf bars (HTML-like in svg, zero baseline)
+const P=[['clear',0.926],['partly occluded',0.879],['occluded',0.742]];
+const s5=svgIn('f-panaf');
+function d5(){const W=s5.clientWidth,H=s5.clientHeight;const x0=W<520?110:130,x1=W-56;const X=v=>x0+v*(x1-x0);let g='';const rh=(H-30)/3;
+for(const t of [0,0.25,0.5,0.75,1]){g+=`<line x1="${X(t)}" x2="${X(t)}" y1="4" y2="${H-24}" stroke="var(--rule)"/><text x="${X(t)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mute)">${t}</text>`}
+P.forEach((p,i)=>{const y=8+i*rh;g+=`<text x="${x0-10}" y="${y+rh/2+2}" font-size="13" text-anchor="end" fill="var(--ink)">${p[0]}</text><rect x="${x0}" y="${y+rh*0.2}" width="${X(p[1])-x0}" height="${rh*0.55}" rx="4" fill="${i==2?'var(--step)':'var(--base)'}"/><text x="${X(p[1])+6}" y="${y+rh/2+2}" font-size="13" fill="var(--ink)">${p[1].toFixed(3)}</text>`});
+s5.innerHTML=g}
+new ResizeObserver(d5).observe(s5);
+
+function bindHits(s){for(const c of s.querySelectorAll('.hit')){c.style.cursor='default';c.addEventListener('pointermove',e=>showTip(e,c.dataset.t));c.addEventListener('pointerleave',hideTip)}}
+}
+</script>
+</body>
+</html>

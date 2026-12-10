@@ -3,9 +3,9 @@
 Status: **design discussion only, no code.** Literature pass and decisions D1–D3 come before any implementation.
 
 ## Rhymes with recorded decisions
-- `docs/layer_sam2/archive/2026-10-20-one-pass-adapter-design.md`: a feature-space composite with a learned gate.
+- `docs/archive/layer_sam2/2026-10-20-one-pass-adapter-design.md`: a feature-space composite with a learned gate.
   Not pursued (user decision, 2026-10-20).
-- `docs/layer_sam2/2026-11-11-latent-background-and-integral-single-pass.md`: a latent background and integral
+- `docs/archive/layer_sam2/2026-11-11-latent-background-and-integral-single-pass.md`: a latent background and integral
   image computed in one pass. Idea stage only.
 - SAM2 memory attention is already cross-attention over the features of past frames. On NFO, the memory variants were
   closed with an oracle bound of +0.012 J (CLAUDE.md).

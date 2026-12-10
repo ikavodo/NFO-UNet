@@ -1,5 +1,5 @@
 """Gait (walk / jog) from stabilised masks under fragmented occlusion: pilot (design + pre-registered criteria:
-docs/vos_benchmark/2026-11-11-gait-from-masks-design.md).
+docs/archive/vos_benchmark/2026-11-11-gait-from-masks-design.md).
 
     PYTHONPATH=. python -m benchmark.nfo_vos.eval.gait_masks kth     # SAM2 silhouettes of KTH walking/jogging -> canvases
     PYTHONPATH=. python -m benchmark.nfo_vos.eval.gait_masks nfo     # canvases of every NFO arm on the benchmark windows

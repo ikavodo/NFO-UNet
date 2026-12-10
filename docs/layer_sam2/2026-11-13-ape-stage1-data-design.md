@@ -1,7 +1,7 @@
 # Layer-SAM on apes, Stage 1: planted real-foliage training data (design, 2026-11-13, branch exp/ape-stage1)
 
 Status: **design, no code.** It must pass the expert pipeline review (CLAUDE.md) before implementation.
-Related notes on branch `exp/feature-integral`: `docs/layer_sam2/2026-11-13-feature-integral-design-notes.md`.
+Related notes on branch `exp/feature-integral`: `docs/archive/layer_sam2/2026-11-13-feature-integral-design-notes.md`.
 
 ## 1. Question and pre-registered gate
 **Question.** Layer-SAM is the frozen SAM2.1 plus the 730k-parameter adapter fed by the integral image. If it is trained

@@ -1,4 +1,4 @@
-"""Cheap test on overlaid seq1 crossings (design docs/superpowers/specs/2026-12-04-nfo-overlay-design.md).
+"""Cheap test on overlaid seq1 crossings (design docs/archive/superpowers/specs/2026-12-04-nfo-overlay-design.md).
 (a) The current kernel-f16 tracker (t0 GT box of A, empty scene E_A) on the composite X: identity switch = the tracker
     centre is nearer B's centre than A's and > 0.5 A-box widths from A's centre for >= SWITCH consecutive frames.
     Control: the same tracker on A alone (centre error).

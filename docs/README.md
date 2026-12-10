@@ -1,29 +1,29 @@
-# docs/ index
+# docs/ index (reorganised 2026-12-10)
 
-**Start here:** `vos_benchmark/nfo_vos_pilot_findings.md` (current results), `vos_benchmark/nfo_failure_log.md`
-(one line per dead end), `briefing/index.html` (collaborator briefing).
+Two audiences. **Collaborators** read the human-readable pages. **New sessions** read the logs and the live specs.
+Everything superseded is in `archive/` (same sub-paths as before, kept for its reasoning and numbers). Local-only material
+(papers by others, personal reviews, bibliographies) is in `local/`, which git ignores.
 
-Layout: one folder per topic; dated specs and plans (`YYYY-MM-DD-*.md`) sit in their topic folder; closed or
-superseded work goes to the topic's `archive/`, kept for its results and reasoning.
+## For a collaborator (start here)
+- `report/index.html`: **status report, 10 Dec 2026.** Setting, method diagram, the five constructive results as charts,
+  a supported / not-supported ledger, the Dec 21 plan, open questions. Published as the claude.ai artifact
+  "Layer-SAM: status for a collaborator". Edit the repo copy, then republish.
+- `layer_sam2/adapter_loss_explained.md`: the adapter's training loss, explained.
+- `layer_sam2/feature_layer_sam.html`: the one-pass (feature-integral) variant, explained.
+- `talk/vos_vs_detection.md`: why video segmentation rather than detection for through-foliage sensing.
+- `poster/poster_latex/`: poster (Oct) and talk (Nov 10) sources; figures are written by
+  `benchmark/nfo_vos/tools/{poster,talk}_figures.py`.
+- `briefing/index.html`: the October briefing (superseded by `report/`; kept because it is published to the organisation).
 
-- `vos_benchmark/` — the NFO video-segmentation benchmark (current work, Oct 2026)
-  - `nfo_vos_pilot_findings.md`, `nfo_failure_log.md` — results and dead ends
-  - `2026-10-02-nfo-vos-benchmark-pilot-design.md`, `2026-10-05-nfo-vos-benchmark-pilot.md` — protocol (rev. 5) and
-    its implementation plan
-  - `plan_downstream_benchmark.md` — box AUC + recognition on masked stacks (`benchmark/nfo_vos/eval/`)
-  - `hand_annotation_plan.md`, `annotator_cvat_setup.md`, `label_generators_design.md` — how hand labels were made;
-    the second annotator's guide; automatic label generators
-  - `nfo_pseudo_segmentation_approach.md` — the SAM2-ceiling (former pseudo-GT) generator
-  - `gtfree_clean_integral_image.md` — construction of the GT-free integral image C, with equations
-  - `gt_conditioned_blend_plan.md` — GT-conditioned exemplar blending
-  - `archive/` — full chronological findings log, the A/4 port
-- `layer_sam2/` — the learned adapter on frozen SAM2 (code: `benchmark/nfo_vos/adapter/`); see `layer_sam2/README.md`
-- `unet/` — the original spatio-temporal U-Net: training-failure root cause (resolved)
-- `poster/poster_plan.md` — conference poster: structure, figures, vocabulary, open decisions; `poster/poster_latex/`
-  — the poster's LaTeX sources and figures (TUM template and logos local only)
-- `briefing/` — collaborator briefing (HTML + figures); published as the claude.ai artifact "Seeing Through Foliage",
-  https://claude.ai/artifact/3Fq1La6yPnNqLjQ8SgiP9d (shared with the organisation). The repo copy is the source:
-  edit `briefing/index.html`, then republish it to that URL
-- blob tracker (Aug–Sep 2026): code (`tracking/`) and design notes (`archive/blob_tracker/`) are at git tag
-  `archive/pre-cleanup-2026-10-21`
-- `external/` — papers and poster text by others (SatSAM2, ViperSAM, STORE poster); local only, not committed
+## For a new session
+- `vos_benchmark/2026-12-04-meta-scientific-report.md`: hypothesis ledger H1–H15, the claim, stress test, path to Dec 21.
+- `vos_benchmark/nfo_vos_pilot_findings.md`: every number. §4 main table; §10.x items 1–41 in date order.
+- `vos_benchmark/nfo_failure_log.md`: one line per dead end.
+- Method design: `layer_sam2/plan_fusion_prompt_adapter.md` (the pixel adapter; cited by the code),
+  `layer_sam2/synthetic_nfo_design.md` (training data), `layer_sam2/related_work_minimal_adapter.md`.
+- Evaluation: `vos_benchmark/plan_downstream_benchmark.md` (box AUC + recognition; cited by `eval/`),
+  `vos_benchmark/hand_annotation_plan.md` and `annotator_cvat_setup.md` (how the hand labels were made).
+- One-pass variant: `superpowers/specs/2026-11-19-layer-sam-feature-integral-design.md`.
+- Apes (paused): `superpowers/specs/2026-12-03-ape-layer-sam-design.md`, `superpowers/plans/2026-12-03-ape-layer-sam.md`,
+  `layer_sam2/2026-11-13-ape-stage1-data-design.md` (the planted-foliage generator).
+- `reading_list.bib`: annotated reading list.

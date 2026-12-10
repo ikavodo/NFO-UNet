@@ -1,4 +1,4 @@
-"""Overlaid NFO crossings (design docs/superpowers/specs/2026-12-04-nfo-overlay-design.md): a distractor crossing B of the
+"""Overlaid NFO crossings (design docs/archive/superpowers/specs/2026-12-04-nfo-overlay-design.md): a distractor crossing B of the
 same sequence, played at rate r, composited onto a target crossing A.
 
     X_t = A_t + Π_t · (b_{s(t)} − E_B + E_A − A_t),   s(t) = s0 + round(r·t)        (B in front of A)

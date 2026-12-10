@@ -33,7 +33,7 @@ Before that: the foliage pool (offline depth on the source frames, per-frame nea
 
 ## Documents
 - `docs/layer_sam2/2026-11-13-ape-stage1-data-design.md`: the design, the expert review and the user decisions.
-- `docs/layer_sam2/2026-11-13-feature-integral-design-notes.md`: learned feature-space integral image. It comes after
+- `docs/archive/layer_sam2/2026-11-13-feature-integral-design-notes.md`: learned feature-space integral image. It comes after
   Stage 1; masked attention, no warping; literature pass included.
 - PanAf facts and numbers: `../PanAf20K/docs/2026-11-13-handoff.md`.
 

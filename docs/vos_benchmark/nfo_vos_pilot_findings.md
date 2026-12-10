@@ -4,7 +4,7 @@
 
 
 Compressed, current view. The full chronological log, with every intermediate test, is in
-`archive/nfo_vos_pilot_findings_full.md`; dead ends get one line each in `nfo_failure_log.md`. Numbers are measured on
+`../archive/vos_benchmark/nfo_vos_pilot_findings_full.md`; dead ends get one line each in `nfo_failure_log.md`. Numbers are measured on
 the data below unless marked otherwise. CIs are 95% window-bootstrap (2,000 resamples, seed 0), paired between methods.
 
 ## 1. Task and data
@@ -332,7 +332,7 @@ it **ranks methods like the hand masks**.
 
 Branch `exp/layer-sam-feat`.
 - Design: `docs/superpowers/specs/2026-11-19-layer-sam-feature-integral-design.md`.
-- Plan and gates: `docs/superpowers/plans/2026-11-19-layer-sam-feature-integral.md`.
+- Plan and gates: `docs/archive/superpowers/plans/2026-11-19-layer-sam-feature-integral.md`.
 - Code: `adapter/feat_integral.py`, `fusion_data.build(feat=True)`, `fusion_adapter.train_step` (env `FEAT=1`),
   `inference.masks_from_arrays` (`net.agg`).
 
@@ -969,7 +969,7 @@ between different checkpoints are never screened on 4 clips (per-clip SD ≈ 0.0
     seq3_s6 36/44, seq1_s4 46/155 frames empty. Deployment-realistic arm (no t0 GT box), not equal-information.
 
 34. **Overlaid NFO crossings: compositor, paste test, kernel tracker under one distractor (2026-12-04, laptop, branch
-    exp/overlay; design `docs/superpowers/specs/2026-12-04-nfo-overlay-design.md`).** Distractor = a real seq1 crossing B
+    exp/overlay; design `docs/archive/superpowers/specs/2026-12-04-nfo-overlay-design.md`).** Distractor = a real seq1 crossing B
     composited onto target A (`overlay/compose.py`): opposite direction (32 ordered pairs), same direction (24), standing
     (8, one frame of B held); they meet at A's middle frame. **Paste test** (`overlay/paste_test.py`, GT-free weights inside
     B's box; references 20 seq1 hand labels / 156 pseudo-mask frames): coverage / ghost / leak (× person area): soft gate

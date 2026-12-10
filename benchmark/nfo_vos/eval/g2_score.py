@@ -1,4 +1,4 @@
-"""G2 verdict (plan docs/superpowers/plans/2026-11-19-layer-sam-feature-integral.md, Task 8): learned feature integral vs
+"""G2 verdict (plan docs/archive/superpowers/plans/2026-11-19-layer-sam-feature-integral.md, Task 8): learned feature integral vs
 the pixel adapter on seq1 WHOLE CROSSINGS (NFO_RUN=fullpass, clips 0–7), one environment (masks dumped with MASK_TAG=@lap).
 
   box AUC  per crossing, from fullpass/downstream/box_gt.csv (run box_metrics score first)

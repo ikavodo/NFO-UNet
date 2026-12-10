@@ -1,4 +1,4 @@
-"""Learned feature-space integral image (docs/superpowers/plans/2026-11-19-layer-sam-feature-integral.md)."""
+"""Learned feature-space integral image (docs/archive/superpowers/plans/2026-11-19-layer-sam-feature-integral.md)."""
 import cv2
 import numpy as np
 import pytest

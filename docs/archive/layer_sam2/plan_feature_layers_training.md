@@ -1,9 +1,9 @@
 # Training plan: learned static / dynamic feature layers for SAM2 (written 2026-10-15 for a fresh session)
 
 Read first:
-- `docs/layer_sam2/archive/layered_sam2_architecture.md`, section **v3**, including the oracle result and the cell-size
+- `docs/archive/layer_sam2/layered_sam2_architecture.md`, section **v3**, including the oracle result and the cell-size
   correction;
-- `docs/layer_sam2/data/synthetic_nfo_design.md`, last two sections: the data generator and why the perlin arm is used;
+- `docs/layer_sam2/synthetic_nfo_design.md`, last two sections: the data generator and why the perlin arm is used;
 - `docs/vos_benchmark/nfo_failure_log.md`.
 
 ## 0. Context (one paragraph per fact; all measured unless marked)
@@ -200,7 +200,7 @@ Report per row: parameters, FLOPs per frame, ms per frame, peak GPU memory, and 
 4. `benchmark/nfo_vos/layers/model.py` + `train.py`: §1 and §3. Overfit test first: 1 clip, loss → ~0, s AUC →
    oracle.
 5. Full training, 1 seed, then G1. On a pass: 3 seeds, then G2, G3, G4, then the ablations.
-6. Write results into `docs/vos_benchmark/archive/nfo_vos_pilot_findings_full.md` (constructive) and
+6. Write results into `docs/archive/vos_benchmark/nfo_vos_pilot_findings_full.md` (constructive) and
    `docs/vos_benchmark/nfo_failure_log.md` (one line per dead end).
 
 **Not in this plan:** injecting s or the layers into SAM2 (dense prompt, high-res residual, attention bias, extra

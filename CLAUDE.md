@@ -14,7 +14,7 @@ Two things, separated by directory:
    as published; not used by (1) except `utils/bb_utils.py` and `gen_data/` helpers.
 
 Results and their numbers live in `docs/vos_benchmark/nfo_vos_pilot_findings.md` (constructive) and
-`docs/vos_benchmark/nfo_failure_log.md` (one line per dead end). The collaborator briefing is `docs/briefing/index.html`.
+`docs/vos_benchmark/nfo_failure_log.md` (one line per dead end). The collaborator status report is `docs/report/index.html` (10 Dec; index of all docs: `docs/README.md`).
 Code removed in the 2026-10-21 cleanup (≈ 90 experiment scripts, the blob tracker and live-tracker app `tracking/`,
 the SAM2-memory arms) is at git tag **`archive/pre-cleanup-2026-10-21`**; docs older than that cite paths from there.
 The one-off feature-integral experiment scripts (`tools/feat_*`, `teacher_oracle`, `feat_through_reader`, `speed_check`,
@@ -72,7 +72,7 @@ balanced loss.
 (convex α-mix of shifted keys + empty-scene slot) instead of a second encoder pass on the pixel integral image (≈ 39 vs
 62 ms/frame). Readers trained on the visible-mask loss ignore it; a training-only amodal head on Ω (`AMODAL=1`, item 24)
 makes the reader use it on real data (seq1: recognition +0.023 over the same model without it). Next: from-scratch light
-integral with tied evidence mass a = 1 − α_∅ (`docs/layer_sam2/next_session_prompt.md`).
+integral with tied evidence mass a = 1 − α_∅ (`docs/archive/layer_sam2/next_session_prompt.md`).
 
 ## Layout of `benchmark/nfo_vos/`
 

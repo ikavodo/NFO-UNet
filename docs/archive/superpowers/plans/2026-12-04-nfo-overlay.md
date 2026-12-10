@@ -10,7 +10,7 @@ kernel tracker switches identity and (b) whether stack-consistency velocity esti
 
 **Tech Stack:** numpy, OpenCV, torch + SAM2.1 b+ image predictor (only for `tracker.feat_maps`), pytest. Laptop env `$PY`.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-nfo-overlay-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-12-04-nfo-overlay-design.md`
 
 ## Global Constraints
 - seq1 only (seq2–4 held out). Native 800×600 gray frames `trials.native(k, seq)`.
