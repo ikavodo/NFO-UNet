@@ -24,7 +24,7 @@ The one-off feature-integral experiment scripts (`tools/feat_*`, `teacher_oracle
 `../PanAf20K` (its own git repo; start with `docs/2026-11-13-handoff.md`). Layer-SAM *training on apes* stays here:
 the planted-foliage data generator `benchmark/nfo_vos/ape/` (merged to main 2026-12-03; stage-1 design
 `docs/layer_sam2/2026-11-13-ape-stage1-data-design.md`) reads PanAf data by path (`PANAF_REPO`, `PANAF_ROOT`, `SBR_ROOT`,
-`FGBG_ROOT`). Active ape work: branch `exp/ape`, design `docs/superpowers/specs/2026-12-03-ape-layer-sam-design.md`.
+`FGBG_ROOT`). Active ape work: branch `exp/overlay` (exp/ape and exp/ape-stage1 merged into it and deleted 2026-12-10), design `docs/superpowers/specs/2026-12-03-ape-layer-sam-design.md`.
 PanAf analysis code (labels, detector evaluation) does not belong in this repo.
 
 ## The method (what produced the current results)
