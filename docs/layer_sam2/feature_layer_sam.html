@@ -129,7 +129,7 @@ ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .4rem; }
     </tbody>
   </table>
   </div>
-  <p class="small">All 24 held-out NFO crossings, one seed. "Gain from the integral" is the box AUC lost when the integral is removed: it shows whether the model uses it. Before idea 3 the feature model's gain was 0.000 and it trailed the pixel model by 0.038; now it recovers about 60% of the pixel model's gain and trails by 0.007.</p>
+  <p class="small">Status 25 Nov. All 24 held-out NFO crossings, seed 0. "Gain from the integral" is the box AUC lost when the integral is removed <em>at inference</em> from the trained model: it shows whether the model uses it. It is not the retrained no-integral control (pixel model: +0.017 for seed 0, +0.025 over 3 seeds, measured 3 Dec), which has not been run for the feature model. The ≈ 40 ms is the profiled one-pass path (38.8 ms) plus the stride-16 student timed alone (0.83 ms). Before idea 3 the feature model's gain was 0.000 and it trailed the pixel model by 0.038; now it recovers about 60% of the pixel model's gain and trails by 0.007.</p>
 </section>
 
 <section>

@@ -164,13 +164,13 @@ code{font-size:14px;overflow-wrap:anywhere}.scroll{overflow-x:auto}
 
 <section class="band" id="speed"><div class="wrap grid2">
 <div>
-<h2>4 · One-pass Layer-SAM: 39 instead of 62 ms per frame, at −0.007 box AUC</h2>
-<p>The current method encodes two images per frame: the frame and the pixel integral image C. Two thirds of its time is the encoder. The one-pass variant builds the integral from the <i>cached</i> encoder features of the past frames (shifted by the same motion, mixed per cell with a learned "nothing here" slot that points at the empty scene) and skips the second pass.</p>
-<p><b>Status.</b> Read through the frozen pixel adapter, the one-pass integral reaches box AUC 0.710 against 0.717 for the two-pass method (−0.007 [−0.009, −0.005], seed 0 only). It recovers about 60% of the integral's box gain (0.710 vs no-integral 0.699). Trained from scratch without a teacher, it reaches only 0.653–0.676 over 3 seeds. Not yet shown: 3 seeds of the good variant, and an end-to-end timing with the GPU tracker (0.35 vs 4.6 ms, ported) and a compiled encoder (−5.5 ms measured in isolation). Projected ≈ 29 ms/frame (derived, not run).</p>
+<h2>4 · One-pass Layer-SAM: ≈ 40 instead of 62 ms per frame, at −0.007 box AUC</h2>
+<p>The current method encodes two images per frame: the frame and the pixel integral image C. Two thirds of its time is the encoder. The one-pass variant skips the second pass and builds the integral from the <i>cached</i> encoder features of the past frames, in two parts. (i) The past features are shifted by the tracked motion and mixed per cell, with a "nothing here" slot that points at the empty scene. (ii) At stride 16 a weighted average of fragment features cannot reproduce the features of the averaged image, E(Σ w X) ≠ Σ w E(X), so a nonlinear student network (5.9M parameters, 0.83 ms) predicts them from all past features unmixed. It is trained on unlabelled real NFO frames (seq1) so that the frozen pixel adapter responds to it as it responds to the encoded pixel integral.</p>
+<p><b>Status.</b> Box AUC 0.710 against 0.717 for the two-pass method (−0.007 [−0.009, −0.005]; seed 0, 24 held-out crossings; the same −0.007 on the 21 crossings never used for design). Removing the integral at inference costs the one-pass model 0.011 box AUC and the two-pass model 0.018 (seed 0), so it carries about 60% of the integral's effect. This is the removal-at-inference measure; the retrained control of section 2 (+0.025) has not been run for one-pass. A from-scratch, teacher-free variant reaches only 0.653–0.676 over 3 seeds. Not yet shown: 3 seeds, and an end-to-end timing of this variant with the GPU tracker (0.35 vs 4.6 ms, ported) and a compiled encoder (−5.5 ms measured alone). Projected ≈ 29 ms/frame (derived, not run).</p>
 <p class="small mute">Details of the design and every intermediate test: the "Feature Layer-SAM" page (<code>docs/layer_sam2/feature_layer_sam.html</code>).</p>
 </div>
 <figure><div class="fig" id="f-speed" style="min-height:250px"></div>
-<figcaption>Per-stage time, laptop RTX PRO 4000, 11 seq1 windows, synchronised per stage (stage sums slightly exceed the end-to-end totals). The tracker is the CPU version timed here; it now runs on the GPU in 0.35 ms.</figcaption></figure>
+<figcaption>Per-stage time, laptop RTX PRO 4000, 11 seq1 windows, synchronised per stage (stage sums slightly exceed the totals; the unsynchronised end-to-end time of the two-pass method is 61 ms). The one-pass bar was profiled before the stride-16 student was added (+0.83 ms measured alone, so ≈ 40 ms). The tracker is the CPU version timed here; it now runs on the GPU in 0.35 ms.</figcaption></figure>
 </div></section>
 
 <section class="band" id="apes"><div class="wrap grid2">
@@ -239,7 +239,7 @@ const L=[
 ['The empty-scene tracker is the largest single step','ok','trk 0.680 vs SAMURAI 0.615'],
 ['The temporal integral contributes beyond a retrained no-integral control','part','box +0.017 / +0.030 / +0.028 (all CI > 0); J and recognition on 2 of 3 seeds'],
 ['Visible-part segmentation (hand J) improves','part','+0.02 to +0.03 vs SAMURAI (CI > 0); vs SAM 3 box +0.02, seed 2 n.s.'],
-['A one-pass feature integral can replace the second encoder pass','part','−0.007 box at ≈ 39 vs 62 ms, one seed; from-scratch variant −0.058'],
+['A one-pass feature integral can replace the second encoder pass','part','−0.007 box at ≈ 40 vs 62 ms, one seed; from-scratch variant −0.058'],
 ['Fragmented occlusion hurts SAM2 on wildlife (PanAf)','ok','J 0.926 clear → 0.742 occluded; measurement, no Layer-SAM run'],
 ['The tracker transfers to real occluded apes with an empty scene','ok','34 / 40 videos tracked (median error 0.14 box heights)'],
 ['Tracker prompts alone beat SAM2 video on apes','no','box −0.049 [−0.110, +0.008], J −0.150 on 40 PanAf videos; no ape adapter yet'],
